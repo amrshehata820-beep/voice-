@@ -370,7 +370,7 @@ const state={
   working:Object.assign({gemini:'',groq:''},readJSON(K_MODEL,{})),
   models:{gemini:[],groq:[]},all:{gemini:[],groq:[]},
   health:{gemini:'unknown',groq:'unknown'},
-  running:false,abort:null,transcript:[],question:'',conclusionText:'',turnTimeout:45000,listTimeout:20000
+  running:false,abort:null,transcript:[],question:'',conclusionText:'',turnTimeout:45000,listTimeout:20000,netLost:false
 };
 
 /* ---------- helpers ---------- */
@@ -420,6 +420,46 @@ function setHealth(p,s,msg){
 }
 
 /* ---------- errors ---------- */
+const NET_MSG='مفيش نت على التليفون دلوقتي. رجّع الاتصال وجرّب تاني.';
+function phrase(kind){
+  switch(kind){
+    case 'net':return NET_MSG;
+    case 'auth':return 'المفتاح مرفوض. راجع المفتاح من الإعدادات.';
+    case 'model':return 'مفيش موديل متاح على الحساب ده.';
+    case 'timeout':return 'بطيء ومردش في الوقت المسموح.';
+    case 'rate':return 'وصلت لحد الاستخدام. استنى شوية وجرّب تاني.';
+    case 'server':return 'عنده مشكلة مؤقتة دلوقتي.';
+    case 'empty':return 'مردش بأي كلام. جرّب تصيغ السؤال بشكل تاني.';
+    default:return 'حصل خطأ ومكملش.';
+  }
+}
+function statusKind(s){
+  if(s===401||s===403)return 'auth';
+  if(s===404)return 'model';
+  if(s===429)return 'rate';
+  if(s>=500)return 'server';
+  return 'other';
+}
+function isNetworkError(e){
+  if(typeof navigator!=='undefined'&&navigator.onLine===false)return true;
+  if(!e)return false;
+  if(e.kind==='net')return true;
+  if(e.name==='TimeoutError')return false;
+  if(e.name==='TypeError')return true;
+  return /failed to fetch|networkerror|load failed|network request failed|err_internet/i.test(String(e.message||''));
+}
+function kindOf(e){
+  if(!e)return 'other';
+  if(isNetworkError(e))return 'net';
+  if(e.kind)return e.kind;
+  if(e.name==='TimeoutError')return 'timeout';
+  return statusKind(e.status);
+}
+function dominant(kinds){
+  const order=['net','auth','rate','server','timeout','empty','model','other'];
+  for(const k of order)if(kinds.indexOf(k)>=0)return k;
+  return 'other';
+}
 function httpText(status,detail){
   if(status===401||status===403)return 'المفتاح مرفوض ('+status+')';
   if(status===404)return 'الموديل مش متاح (404)';
@@ -432,7 +472,7 @@ async function apiError(res){
   let detail='';
   try{const j=await res.json();detail=(j&&j.error&&(j.error.message||j.error.code))||(j&&j.message)||'';}catch(e){}
   const err=new Error(httpText(res.status,detail));
-  err.status=res.status; err.detail=detail;
+  err.status=res.status; err.kind=statusKind(res.status); err.detail=detail;
   return err;
 }
 
@@ -687,9 +727,9 @@ function prioritize(p,list){
 /* ---------- one turn with model fallback ---------- */
 async function runTurn(p,prompt,sink,system,maxTokens){
   const list=state.models[p];
-  if(!list||!list.length){const e=new Error('مفيش موديل شات متاح');e.fatal=true;throw e;}
+  if(!list||!list.length){const e=new Error(phrase('model'));e.kind='model';e.fatal=true;throw e;}
   const tries=prioritize(p,list).slice(0,4);
-  const errs=[];
+  const kinds=[];
   for(let i=0;i<tries.length;i++){
     const model=tries[i];
     if(sink.setModel)sink.setModel(model);
@@ -700,20 +740,22 @@ async function runTurn(p,prompt,sink,system,maxTokens){
         signal:combineSignal(state.abort.signal,timeoutSignal(state.turnTimeout)),
         onDelta:d=>{sink.append(d);}
       });
-      if(!text||!text.trim())throw new Error('رد فاضي');
+      if(!text||!text.trim()){const e=new Error('رد فاضي');e.kind='empty';throw e;}
       sink.typing(false); sink.finish();
       if(state.working[p]!==model){state.working[p]=model;writeJSON(K_MODEL,state.working);}
       return {model:model,text:text};
     }catch(e){
       if(state.abort&&state.abort.signal.aborted){const a=new Error('اتوقف');a.name='AbortError';throw a;}
       sink.typing(false); sink.clear();
-      const why=(e&&(e.name==='TimeoutError'||e.name==='AbortError'))?'مفيش رد في الوقت المسموح':(e&&e.message?e.message:'فشل');
-      errs.push(model.replace(/^.*\//,'')+' — '+why);
-      if(e.status===401||e.status===403){const f=new Error(e.message);f.fatal=true;f.status=e.status;throw f;}
+      const kind=kindOf(e);
+      kinds.push(kind);
+      if(kind==='net'||kind==='auth'){
+        const f=new Error(phrase(kind));f.kind=kind;f.fatal=true;f.status=e&&e.status;throw f;
+      }
     }
   }
-  const f=new Error('جربت '+tries.length+' موديل ومفيش واحد رد · '+errs.slice(0,2).join(' · '));
-  f.fatal=true; f.tried=errs;
+  const k=dominant(kinds);
+  const f=new Error(phrase(k));f.kind=k;f.fatal=true;
   throw f;
 }
 
@@ -722,8 +764,13 @@ async function run(override){
   if(state.running)return;
   const q=(typeof override==='string'?override:($('#q').value||'')).trim();
   if(!q){toast('اكتب سؤال الأول');return;}
+
+  if(typeof navigator!=='undefined'&&navigator.onLine===false){
+    banner(NET_MSG); return;
+  }
+
   if(!override){$('#q').value='';autosize();$('#sendBtn').disabled=true;}
-  state.question=q; state.transcript=[]; state.conclusionText='';
+  state.question=q; state.transcript=[]; state.conclusionText=''; state.netLost=false;
   $('#thread').innerHTML=''; $('#empty').hidden=true;
   $('#conclusion').hidden=true; $('#cbody').innerHTML=''; $('#cacts').hidden=true; $('#credit').textContent='';
   conclusionTyping(false,'');
@@ -735,29 +782,39 @@ async function run(override){
   if(!alive.gemini&&!alive.groq){
     banner('محتاج مفتاح واحد على الأقل. افتح الإعدادات وحط مفتاح Gemini أو Groq.');
     if(!override){$('#q').value=q;autosize();}
-    openSheet(); state.running=false; setBusy(false); return;
+    openSheet(); state.running=false; state.abort=null; setBusy(false); return;
   }
 
   await Promise.all(ORDER.map(async p=>{
-    if(!alive[p]){setHealth(p,'nokey');problems.push(PROVIDERS[p].name+' مش مشارك: مفيش مفتاح.');return;}
+    if(!alive[p]){setHealth(p,'nokey');problems.push({p:p,k:'nokey'});return;}
     setHealth(p,'unknown');
     try{
       const ids=await PROVIDERS[p].listModels(state.keys[p]);
-      if(!ids.length)throw new Error('مفيش موديل شات متاح على الحساب');
+      if(!ids.length){const e=new Error('رد فاضي');e.kind='model';throw e;}
       state.models[p]=ids; setHealth(p,'ok');
     }catch(e){
       if(e.name==='AbortError')return;
-      alive[p]=false; state.models[p]=[]; setHealth(p,'error',e.message);
-      problems.push(PROVIDERS[p].name+' وقف: '+e.message);
+      const kind=kindOf(e);
+      alive[p]=false; state.models[p]=[]; setHealth(p,'error',phrase(kind));
+      problems.push({p:p,k:kind});
     }
   }));
 
-  const speakers=ORDER.filter(p=>alive[p]);
-  if(!speakers.length){
-    banner('مقدرناش نوصل لأي مزوّد. '+problems.join(' · '));
-    state.running=false; setBusy(false); return;
+  if(problems.some(function(x){return x.k==='net';})){
+    banner(NET_MSG);
+    if(!override){$('#q').value=q;autosize();}
+    state.running=false; state.abort=null; setBusy(false); return;
   }
-  if(problems.length)banner(problems.join(' · ')+' — المناقشة هتكمّل بالطرف الشغال بس.','warn');
+
+  const speakers=ORDER.filter(p=>alive[p]);
+  const told=problems.map(function(x){
+    return x.k==='nokey'?PROVIDERS[x.p].name+' مش مشارك: مفيش مفتاح.' : PROVIDERS[x.p].name+': '+phrase(x.k);
+  });
+  if(!speakers.length){
+    banner(told.join(' '));
+    state.running=false; state.abort=null; setBusy(false); return;
+  }
+  if(told.length)banner(told.join(' ')+' المناقشة هتكمّل بالطرف الشغال بس.','warn');
 
   const qc=document.createElement('div');
   qc.className='qcard';
@@ -778,15 +835,20 @@ async function run(override){
           const out=await runTurn(p,turnPrompt(p,r,rounds,alive),card,SYS[p],1400);
           state.transcript.push({who:p,round:r,text:out.text,model:out.model});
         }catch(e){
-          if(e.name==='AbortError'){card.typing(false);card.error('اتوقف');throw e;}
-          card.error(PROVIDERS[p].name+': '+e.message);
-          if(e.fatal){alive[p]=false;setHealth(p,'error',e.message);banner(PROVIDERS[p].name+' وقف: '+e.message+' — باقي المناقشة هتكمّل بالطرف التاني.','warn');}
+          if(e.name==='AbortError'){card.typing(false);card.error(state.netLost?NET_MSG:'اتوقف');throw e;}
+          const kind=e.kind||'other';
+          card.error(PROVIDERS[p].name+': '+phrase(kind));
+          if(kind==='net'){banner(NET_MSG,'warn');throw e;}
+          if(e.fatal){
+            alive[p]=false; setHealth(p,'error',phrase(kind));
+            banner(PROVIDERS[p].name+': '+phrase(kind)+' المناقشة هتكمّل بالطرف التاني.','warn');
+          }
         }
       }
     }
     await synthesize(alive);
   }catch(e){
-    if(e.name!=='AbortError')toast('حصلت مشكلة: '+e.message,5000);
+    if(e.name!=='AbortError'&&e.kind!=='net')toast(phrase(e.kind||'other'),5000);
   }finally{
     state.running=false; state.abort=null; setBusy(false); stickBottom=true; autoScroll();
     if(state.prefs.voice&&state.keys.groq&&$('#cbody').textContent.trim())speakConclusion();
@@ -815,7 +877,9 @@ async function synthesize(alive){
       return;
     }catch(e){
       if(e.name==='AbortError')throw e;
-      errs.push(PROVIDERS[p].name+': '+e.message);
+      const kind=e.kind||kindOf(e);
+      if(kind==='net'){conclusionTyping(false);$('#cbody').innerHTML='<div class="errline">'+esc(NET_MSG)+'</div>';$('#cacts').hidden=true;banner(NET_MSG,'warn');return;}
+      errs.push(PROVIDERS[p].name+': '+phrase(kind));
       sink.clear();
     }
   }
@@ -1009,6 +1073,13 @@ function init(){
     const s=$('#scroll');
     stickBottom=(s.scrollHeight-s.scrollTop-s.clientHeight)<90;
   },{passive:true});
+  window.addEventListener('offline',function(){
+    if(state.running){state.netLost=true;banner(NET_MSG,'warn');if(state.abort)state.abort.abort();}
+  });
+  window.addEventListener('online',function(){
+    const b=$('#banner');
+    if(!b.hidden&&b.textContent.indexOf('مفيش نت')>=0)banner('');
+  });
   setupMic();
   autosize();
 }
