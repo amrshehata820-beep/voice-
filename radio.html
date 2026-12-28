@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>راديو مصر</title>
+<style>
+  :root{
+    --bg:#0a0c11; --card:#151a24; --card2:#1c2331; --line:#242c3b;
+    --txt:#eef2f8; --dim:#94a1b6; --accent:#ffb648; --accent-ink:#141922;
+    --err:#ff7a7a; --ok:#63d39a;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--txt)}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic","Noto Naskh Arabic",Tahoma,Arial,sans-serif;
+    padding-bottom:calc(230px + env(safe-area-inset-bottom));
+    -webkit-text-size-adjust:100%;
+  }
+  header{padding:20px 18px 6px}
+  h1{margin:0; font-size:23px; letter-spacing:0}
+  .sub{margin:6px 0 0; color:var(--dim); font-size:13.5px; line-height:1.5}
+  section{margin:18px 12px 0}
+  h2{margin:0 6px 10px; font-size:14px; font-weight:600; color:var(--dim)}
+  .st{
+    display:flex; align-items:center; gap:12px; width:100%;
+    background:var(--card); color:var(--txt); font:inherit; text-align:start;
+    border:2px solid transparent; border-radius:16px;
+    padding:14px 16px; margin:0 0 10px; min-height:70px;
+    transition:background .15s ease, border-color .15s ease;
+  }
+  .st:active{background:var(--card2)}
+  .st.active{border-color:var(--accent); background:#1d2534}
+  .st.active .nm{color:#ffd08a}
+  .st .txt{display:block; min-width:0}
+  .st .nm{display:block; font-size:19px; font-weight:700; line-height:1.3}
+  .st .fr{display:block; font-size:13px; color:var(--dim); margin-top:3px}
+  .st .end{margin-inline-start:auto; display:flex; align-items:center; gap:6px; flex:0 0 auto}
+  .st .arrow{width:9px; height:9px; border-inline-start:2px solid #4a5568; border-block-start:2px solid #4a5568; transform:rotate(-45deg)}
+  html[dir="rtl"] .st .arrow{transform:rotate(135deg)}
+  .eq{display:none; align-items:flex-end; gap:2.5px; height:20px}
+  .st.playing .eq{display:flex}
+  .st.playing .arrow{display:none}
+  .eq i{display:block; width:3.5px; background:var(--accent); border-radius:2px; animation:eq 1s ease-in-out infinite}
+  .eq i:nth-child(1){height:8px; animation-delay:0s}
+  .eq i:nth-child(2){height:16px; animation-delay:.25s}
+  .eq i:nth-child(3){height:11px; animation-delay:.5s}
+  @keyframes eq{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
+  .note{margin:18px 18px 8px; color:#6d7a8d; font-size:12px; line-height:1.6}
+
+  /* player bar */
+  .bar{
+    position:fixed; inset-inline:0; bottom:0; z-index:10;
+    background:rgba(11,14,20,.97);
+    border-top:1px solid var(--line);
+    padding:10px 14px calc(14px + env(safe-area-inset-bottom));
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  }
+  .volrow{display:flex; align-items:center; gap:10px; margin-bottom:8px}
+  .volrow .lbl{font-size:12px; color:var(--dim); flex:0 0 auto}
+  input[type=range]{
+    -webkit-appearance:none; appearance:none; width:100%; height:30px; background:transparent; margin:0;
+  }
+  input[type=range]::-webkit-slider-runnable-track{height:8px; border-radius:99px; background:#2a3344}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:26px; height:26px; margin-top:-9px; border-radius:50%;
+    background:var(--txt); border:0; box-shadow:0 1px 6px rgba(0,0,0,.5)
+  }
+  input[type=range]::-moz-range-track{height:8px; border-radius:99px; background:#2a3344}
+  input[type=range]::-moz-range-thumb{width:26px; height:26px; border-radius:50%; background:var(--txt); border:0}
+  .mainrow{display:flex; align-items:center; gap:14px}
+  .play{
+    flex:0 0 auto; width:74px; height:74px; border-radius:50%; border:0;
+    background:var(--accent); color:var(--accent-ink);
+    display:grid; place-items:center; padding:0;
+    box-shadow:0 6px 18px rgba(255,182,72,.22);
+  }
+  .play:active{transform:scale(.96)}
+  .play svg{width:34px; height:34px; fill:currentColor}
+  .play .spin{width:30px; height:30px; border-radius:50%; border:3.5px solid rgba(20,25,34,.25); border-top-color:var(--accent-ink); animation:spin .85s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .np{min-width:0; flex:1 1 auto}
+  .np .name{font-size:19px; font-weight:700; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .np .state{font-size:13.5px; margin-top:5px; color:var(--dim); line-height:1.4; min-height:19px}
+  .np .state.err{color:var(--err)}
+  .np .state.warn{color:var(--accent)}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<header>
+  <h1>راديو مصر</h1>
+  <p class="sub">إذاعات مصرية بث مباشر من النت — دوس على المحطة وهتشتغل.</p>
+</header>
+
+<main id="list"></main>
+
+<p class="note" id="note">الروابط اتأكدنا منها يوم ٢٨ ديسمبر ٢٠٢٦. لو محطة وقفت، جرّب التانية.</p>
+
+<div class="bar">
+  <div class="volrow">
+    <span class="lbl">الصوت</span>
+    <input type="range" id="vol" min="0" max="100" step="1" value="85" aria-label="مستوى الصوت">
+  </div>
+  <div class="mainrow">
+    <button class="play" id="playBtn" aria-label="تشغيل">
+      <svg id="icoPlay" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2c0-.8.9-1.3 1.6-.9l9.2 6.1c.6.4.6 1.3 0 1.7l-9.2 6.1c-.7.4-1.6-.1-1.6-.9V5.2z"/></svg>
+      <svg id="icoPause" class="hidden" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/></svg>
+      <div id="icoSpin" class="spin hidden"></div>
+    </button>
+    <div class="np">
+      <div class="name" id="npName">اختار محطة</div>
+      <div class="state" id="npState" aria-live="polite">دوس على أي محطة تحت</div>
+    </div>
+  </div>
+</div>
+
+<audio id="audio" preload="none" playsinline></audio>
+
+<script>
+(function(){
+  "use strict";
+
+  var STATIONS = [
+    { id:"quran", name:"إذاعة القرآن الكريم من القاهرة", note:"بث القاهرة", group:"quran",
+      urls:[ "https://n0a.radiojar.com/8s5u5tpdtwzuv",
+             "https://stream.radiojar.com/8s5u5tpdtwzuv" ] },
+    { id:"awwab", name:"إذاعة أوّاب القرآنية", note:"القاهرة", group:"quran",
+      urls:[ "https://awwabradio.com/cairo" ] },
+
+    { id:"nogoum", name:"نجوم إف إم", note:"100.6 FM", group:"music",
+      urls:[ "https://stream.zeno.fm/f5wtynrzadftv" ] },
+    { id:"nile", name:"نايلون — Nile FM", note:"104.2 FM", group:"music",
+      urls:[ "https://audio.nrpstream.com/listen/nile_fm/radio.mp3" ] },
+    { id:"mega", name:"ميجا إف إم", note:"بث مباشر", group:"music",
+      urls:[ "https://megafm927.radioca.st/stream",
+             "https://stream.zeno.fm/7p1mx1eu1uhvv" ] },
+    { id:"nagham", name:"نغم إف إم", note:"105.3 FM", group:"music",
+      urls:[ "https://ahmsamir.radioca.st/stream" ] },
+    { id:"r9090", name:"راديو 9090", note:"90.9 FM", group:"music",
+      urls:[ "https://9090streaming.mobtada.com/9090FMEGYPT" ] },
+    { id:"hits", name:"راديو هيتس", note:"88.2 FM", group:"music",
+      urls:[ "https://radiohits882.radioca.st/;" ] },
+
+    { id:"onsport", name:"أون سبورت FM", note:"رياضة", group:"sport",
+      urls:[ "https://carina.streamerr.co:2020/stream/OnSportFM" ] }
+  ];
+
+  var GROUPS = [
+    { key:"quran", title:"قرآن" },
+    { key:"music", title:"موسيقى وأغاني" },
+    { key:"sport", title:"رياضة" }
+  ];
+
+  var audio   = document.getElementById("audio");
+  var listEl  = document.getElementById("list");
+  var npName  = document.getElementById("npName");
+  var npState = document.getElementById("npState");
+  var playBtn = document.getElementById("playBtn");
+  var vol     = document.getElementById("vol");
+  var icoPlay = document.getElementById("icoPlay");
+  var icoPause= document.getElementById("icoPause");
+  var icoSpin = document.getElementById("icoSpin");
+
+  var LS_ST = "radiomasr.station", LS_VOL = "radiomasr.volume";
+
+  var cur = null, urlIdx = 0, playing = false, connecting = false;
+  var watchdog = null, bufferTimer = null, token = 0;
+
+  function byId(id){
+    for (var i=0;i<STATIONS.length;i++) if (STATIONS[i].id === id) return STATIONS[i];
+    return null;
+  }
+  function store(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+
+  /* ---------- list ---------- */
+  GROUPS.forEach(function(g){
+    var items = STATIONS.filter(function(s){ return s.group === g.key; });
+    if (!items.length) return;
+    var sec = document.createElement("section");
+    var h = document.createElement("h2");
+    h.textContent = g.title;
+    sec.appendChild(h);
+
+    items.forEach(function(s){
+      var b = document.createElement("button");
+      b.className = "st";
+      b.type = "button";
+      b.dataset.id = s.id;
+
+      var txt = document.createElement("span");
+      txt.className = "txt";
+      var nm = document.createElement("span");
+      nm.className = "nm"; nm.textContent = s.name;
+      var fr = document.createElement("span");
+      fr.className = "fr"; fr.textContent = s.note;
+      txt.appendChild(nm); txt.appendChild(fr);
+
+      var end = document.createElement("span");
+      end.className = "end";
+      var eq = document.createElement("span");
+      eq.className = "eq";
+      eq.innerHTML = "<i></i><i></i><i></i>";
+      var arrow = document.createElement("span");
+      arrow.className = "arrow";
+      end.appendChild(eq); end.appendChild(arrow);
+
+      b.appendChild(txt); b.appendChild(end);
+      b.addEventListener("click", function(){ tapStation(s); });
+      sec.appendChild(b);
+    });
+    listEl.appendChild(sec);
+  });
+
+  function rowOf(id){
+    return listEl.querySelector('.st[data-id="' + id + '"]');
+  }
+  function markActive(){
+    var rows = listEl.querySelectorAll(".st");
+    for (var i=0;i<rows.length;i++){
+      var el = rows[i];
+      var isCur = !!(cur && el.dataset.id === cur.id);
+      el.classList.toggle("active", isCur);
+      el.classList.toggle("playing", isCur && playing);
+    }
+  }
+
+  /* ---------- ui ---------- */
+  function setStatus(msg, cls){
+    npState.textContent = msg || "";
+    npState.className = "state" + (cls ? " " + cls : "");
+  }
+  function setIcon(){
+    icoPlay.classList.toggle("hidden", connecting || playing);
+    icoPause.classList.toggle("hidden", !(playing && !connecting));
+    icoSpin.classList.toggle("hidden", !connecting);
+  }
+  function updateNP(){
+    if (cur){
+      npName.textContent = cur.name;
+      document.title = cur.name + " — راديو مصر";
+    } else {
+      npName.textContent = "اختار محطة";
+      document.title = "راديو مصر";
+    }
+    setIcon();
+  }
+  function stopTimers(){
+    if (watchdog){ clearTimeout(watchdog); watchdog = null; }
+    if (bufferTimer){ clearTimeout(bufferTimer); bufferTimer = null; }
+  }
+
+  /* ---------- playback ---------- */
+  function connect(){
+    if (!cur) return;
+    stopTimers();
+    var my = ++token;
+    var url = cur.urls[urlIdx];
+
+    connecting = true; playing = false;
+    setStatus(urlIdx > 0 ? "بيجرّب رابط تاني…" : "بيوصل للمحطة…", "warn");
+    updateNP(); markActive();
+
+    audio.src = url;
+    try { audio.load(); } catch(e){}
+
+    var p = audio.play();
+    if (p && typeof p.then === "function"){
+      p.then(function(){
+        if (my !== token) return;
+      }).catch(function(err){
+        if (my !== token) return;
+        if (err && err.name === "NotAllowedError"){
+          connecting = false;
+          setStatus("دوس على زر التشغيل", "warn");
+          updateNP();
+        } else {
+          fail(my);
+        }
+      });
+    }
+
+    watchdog = setTimeout(function(){
+      if (my !== token) return;
+      if (audio.readyState < 2) fail(my);
+    }, 11000);
+  }
+
+  function fail(my){
+    if (my && my !== token) return;
+    if (!cur) return;
+    if (urlIdx + 1 < cur.urls.length){
+      urlIdx++;
+      connect();
+      return;
+    }
+    stopTimers();
+    token++;
+    connecting = false; playing = false;
+    setStatus("الرابط مش شغال دلوقتي — جرّب محطة تانية", "err");
+    updateNP(); markActive();
+  }
+
+  function pauseNow(){
+    stopTimers();
+    token++;
+    connecting = false; playing = false;
+    try { audio.pause(); } catch(e){}
+    setStatus("متوقف");
+    updateNP(); markActive();
+  }
+
+  function tapStation(s){
+    if (cur && cur.id === s.id){
+      if (playing || connecting){ pauseNow(); return; }
+      urlIdx = 0; connect(); return;
+    }
+    cur = s; urlIdx = 0;
+    store(LS_ST, s.id);
+    updateNP(); markActive();
+    connect();
+  }
+
+  playBtn.addEventListener("click", function(){
+    if (!cur){
+      var saved = read(LS_ST);
+      tapStation(byId(saved) || STATIONS[0]);
+      return;
+    }
+    if (playing || connecting){ pauseNow(); return; }
+    urlIdx = 0;
+    connect();
+  });
+
+  audio.addEventListener("playing", function(){
+    connecting = false; playing = true;
+    stopTimers();
+    setStatus("");
+    updateNP(); markActive();
+    if ("mediaSession" in navigator && window.MediaMetadata){
+      try{
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: cur ? cur.name : "راديو مصر",
+          artist: "راديو مصر",
+          album: cur ? cur.note : ""
+        });
+      }catch(e){}
+    }
+  });
+
+  audio.addEventListener("waiting", function(){
+    if (!playing) return;
+    if (bufferTimer) clearTimeout(bufferTimer);
+    bufferTimer = setTimeout(function(){
+      if (playing) setStatus("بيحمّل…", "warn");
+    }, 1500);
+  });
+
+  audio.addEventListener("stalled", function(){
+    if (!playing) return;
+    if (bufferTimer) clearTimeout(bufferTimer);
+    bufferTimer = setTimeout(function(){
+      if (playing) setStatus("الشبكة بطيئة…", "warn");
+    }, 4000);
+  });
+
+  audio.addEventListener("error", function(){
+    if (connecting || playing) fail();
+  });
+
+  audio.addEventListener("pause", function(){
+    if (connecting) return;
+    if (playing){ playing = false; setStatus("متوقف"); updateNP(); markActive(); }
+  });
+
+  audio.addEventListener("ended", function(){
+    if (cur){ urlIdx = 0; connect(); }
+  });
+
+  /* ---------- volume ---------- */
+  var savedVol = parseInt(read(LS_VOL), 10);
+  if (isNaN(savedVol)) savedVol = 85;
+  vol.value = savedVol;
+  audio.volume = savedVol / 100;
+  vol.addEventListener("input", function(){
+    audio.volume = parseInt(vol.value, 10) / 100;
+    store(LS_VOL, vol.value);
+  });
+
+  /* ---------- media session ---------- */
+  if ("mediaSession" in navigator){
+    try{
+      navigator.mediaSession.setActionHandler("play", function(){
+        if (!cur) return; urlIdx = 0; connect();
+      });
+      navigator.mediaSession.setActionHandler("pause", function(){ pauseNow(); });
+      navigator.mediaSession.setActionHandler("stop", function(){ pauseNow(); });
+    }catch(e){}
+  }
+
+  /* ---------- restore ---------- */
+  var last = read(LS_ST);
+  cur = byId(last) || null;
+  if (cur){
+    updateNP();
+    setStatus("دوس على زر التشغيل");
+    markActive();
+  } else {
+    updateNP();
+  }
+
+  window.addEventListener("pagehide", function(){ stopTimers(); });
+})();
+</script>
+</body>
+</html>
