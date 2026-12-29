@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
-<title>أوتو تيون — تصحيح الصوت من الموبايل</title>
+<title>أوتو تيون: تصحيح الصوت من الموبايل</title>
 <style>
 :root{
   --bg:#0a0e13; --bg2:#0d131a; --card:#141d27; --card2:#18232f; --line:#233141;
@@ -131,7 +131,7 @@ a{color:var(--gold)}
   <div class="logo">♪</div>
   <div class="brand">
     <div class="t1">أوتو تيون</div>
-    <div class="t2">تصحيح النغم على الموبايل — من غير سيرفر</div>
+    <div class="t2">تصحيح النغم على الموبايل، من غير سيرفر</div>
   </div>
 </header>
 <main id="scroll">
@@ -208,7 +208,7 @@ a{color:var(--gold)}
       <li>الصوت بيتحول لمونو عشان المعالجة، والملف اللي بيتنزل WAV 16-bit بمعدل 48 كيلو هرتز (اللي المتصفح بيشتغل بيه).</li>
     </ul>
   </section>
-  <p class="foot">بيشتغل على كروم موبايل. المايك محتاج الصفحة تفتح على https — ودي مفتوحة كده.</p>
+  <p class="foot">بيشتغل على كروم موبايل. المايك محتاج الصفحة تفتح على https، ودي مفتوحة كده.</p>
 </main>
 <script>
 /*DSP_START*/
@@ -574,7 +574,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = AT;
   var secure = (window.isSecureContext !== false);
   var hasGUM = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   if (!secure){
-    showWarn("<span>⚠️</span><div><b>الصفحة مش مفتوحة على https، فالمايك مش هيشتغل.</b> افتحها على الرابط بتاع GitHub Pages، أو استخدم زرار «اختار ملف صوت» — ده شغال عادي.</div>");
+    showWarn("<span>⚠️</span><div><b>الصفحة مش مفتوحة على https، فالمايك مش هيشتغل.</b> افتحها على الرابط بتاع GitHub Pages، أو استخدم زرار «اختار ملف صوت»، ده شغال عادي.</div>");
   } else if (!hasGUM){
     showWarn("<span>⚠️</span><div><b>المتصفح ده مش بيدّي المايك للصفحة.</b> التسجيل مش هيشتغل هنا، لكن اختيار ملف صوت شغال.</div>");
   } else if (location.protocol === "file:"){
@@ -610,11 +610,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = AT;
   var HINTS = {
     chromatic: "كل النغمات نصف درجة. أقوى تصحيح وبيتقفل على أقرب نصف تون، والإحساس أشبه بأوتو تيون الكلاسيكي.",
     major: "سلّم الميجور: ٧ نغمات في الأوكتاف. التصحيح بيقرّب لأقرب نغمة في السلّم، فالنغمات اللي بره السلّم بتتسحب جواه.",
-    minor: "المينور الطبيعي — مناسب للأغاني الحزينة والمقامات الغربية.",
+    minor: "المينور الطبيعي: مناسب للأغاني الحزينة والمقامات الغربية.",
     harmonicMinor: "مينور هارمونيك: الدرجة السابعة مرفوعة، إحساس شرقي أكتر من المينور العادي.",
-    pentatonic: "خمس نغمات بس. أقوى تصحيح في القايمة — أي نغمة غلط بتتسحب لأقرب درجة من الخمسة.",
+    pentatonic: "خمس نغمات بس. أقوى تصحيح في القايمة، أي نغمة غلط بتتسحب لأقرب درجة من الخمسة.",
     bayati: "مقام بياتي: فيه ربع تون (الدرجة التانية). مناسب للمقامات المصرية والشامية.",
-    hijaz: "مقام هجاز: التانية نصف تون والتالتة تون ونص — الإحساس الشرقي الواضح.",
+    hijaz: "مقام هجاز: التانية نصف تون والتالتة تون ونص، الإحساس الشرقي الواضح.",
     kurd: "مقام كرد: تانية نصف تون وتالتة تون صغير.",
     rast: "مقام راست: تالتة نصف تون وسابعة نصف تون."
   };
@@ -648,7 +648,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = AT;
   function setSource(samples, sr, label){
     state.samples = samples; state.sr = sr; state.dur = samples.length/sr;
     state.name = label;
-    $("srcInfo").innerHTML = "جاهز: <b>" + label + "</b> — " + fmtDur(state.dur) + " · " + Math.round(sr/1000) + " كيلو هرتز";
+    $("srcInfo").innerHTML = "جاهز: <b>" + label + "</b>، " + fmtDur(state.dur) + " · " + Math.round(sr/1000) + " كيلو هرتز";
     $("goBtn").disabled = false;
     $("resCard").hidden = true;
   }
@@ -674,7 +674,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = AT;
       var lim = 120*ctx.sampleRate, trimmed = false;
       if (s.length > lim) { s = s.subarray(0, lim); trimmed = true; }
       setSource(s, ctx.sampleRate, label);
-      if (trimmed) $("srcInfo").innerHTML += " — <b>الصوت أطول من دقيقتين، فالمعالجة بتم على أول دقيقتين بس</b>";
+      if (trimmed) $("srcInfo").innerHTML += "، <b>الصوت أطول من دقيقتين، فالمعالجة بتم على أول دقيقتين بس</b>";
     } catch(e){
       showWarn("<span>⚠️</span><div><b>الملف ده مش مقروء في المتصفح.</b> جرّب WAV أو MP3 أو M4A. صيغة الـ " + (e && e.name ? e.name : "الملف") + " مش مدعومة.</div>");
     }
@@ -706,6 +706,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = AT;
       showWarn("<span>⚠️</span><div>المتصفح مش بيدّي المايك. استخدم «اختار ملف صوت».</div>");
       return;
     }
+    if (recBtn.disabled) return;
+    recBtn.disabled = true;
     try {
       var stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1 }
@@ -740,10 +742,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = AT;
       }, 250);
     } catch(e){
       var msg = "المايك مش متاح.";
-      if (e && e.name === "NotAllowedError") msg = "<b>انت رفضت إذن المايك.</b> من كروم: اضغط على أيقونة القفل جنب العنوان ← Permissions ← Microphone ← Allow، وبعدين جرّب تاني.";
+      if (e && e.name === "NotAllowedError") msg = "<b>انت رفضت إذن المايك.</b> من كروم: اضغط على أيقونة القفل جنب العنوان، وبعدين Permissions، وبعدين Microphone، واختار Allow، وجرّب تاني.";
       else if (e && e.name === "NotFoundError") msg = "مفيش مايك متاح على الجهاز.";
       else if (e && e.name === "NotReadableError") msg = "المايك مشغول بتطبيق تاني. اقفل التطبيق التاني وجرّب.";
       showWarn("<span>⚠️</span><div>" + msg + " وتقدر تستخدم «اختار ملف صوت» بدالها.</div>");
+    } finally {
+      recBtn.disabled = false;
     }
   });
 
