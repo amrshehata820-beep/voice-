@@ -620,13 +620,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = AT;
   };
   function syncHint(){
     var k = scaleSel.value;
-    var root = AT.NOTE_NAMES_AR[+rootSel.value];
+    var root = +rootSel.value;
     var sc = AT.SCALES[k];
     var notes = sc.notes.map(function(c){
-      var f = AT.freqOf(1200*Math.log2(440/440) + c + (+rootSel.value)*100);
-      return AT.noteName(c + (+rootSel.value)*100);
+      var abs = ((root*100 + c) % 1200 + 1200) % 1200;
+      var st = abs/100, i = Math.floor(st + 1e-6), frac = st - i;
+      var nm = AT.NOTE_NAMES_AR[i % 12];
+      if (frac > 0.25) nm += "½";
+      return nm;
     }).join(" · ");
-    $("scaleHint").innerHTML = (HINTS[k] || "") + "<br><b>النغمات على " + root + ":</b> " + notes;
+    $("scaleHint").innerHTML = (HINTS[k] || "") + "<br><b>درجات السلّم من " + AT.NOTE_NAMES_AR[root] + ":</b> " + notes;
   }
   scaleSel.addEventListener("change", syncHint);
   rootSel.addEventListener("change", syncHint);
@@ -668,9 +671,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = AT;
         ctx.decodeAudioData(ab, res, function(e){ rej(e || new Error("decode")); });
       });
       var s = mono(buf);
-      var lim = 180*ctx.sampleRate;
-      if (s.length > lim) s = s.subarray(0, lim);
+      var lim = 120*ctx.sampleRate, trimmed = false;
+      if (s.length > lim) { s = s.subarray(0, lim); trimmed = true; }
       setSource(s, ctx.sampleRate, label);
+      if (trimmed) $("srcInfo").innerHTML += " — <b>الصوت أطول من دقيقتين، فالمعالجة بتم على أول دقيقتين بس</b>";
     } catch(e){
       showWarn("<span>⚠️</span><div><b>الملف ده مش مقروء في المتصفح.</b> جرّب WAV أو MP3 أو M4A. صيغة الـ " + (e && e.name ? e.name : "الملف") + " مش مدعومة.</div>");
     }
