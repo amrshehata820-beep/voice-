@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e13">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
+<title>أوتو تيون — تصحيح الصوت من الموبايل</title>
+<style>
+:root{
+  --bg:#0a0e13; --bg2:#0d131a; --card:#141d27; --card2:#18232f; --line:#233141;
+  --txt:#e9eff7; --dim:#9bacc0; --dim2:#76889c;
+  --gold:#e2c17c; --gold2:#c9a227; --gold-bg:#221d10; --gold-line:#4a3d1c;
+  --mint:#5bd6a8; --mint-bg:#0f2620; --mint-line:#1f5346;
+  --danger:#ff8080; --danger-bg:#2a1416; --danger-line:#5a2a2e;
+  --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--txt);
+  font-family:system-ui,-apple-system,"Noto Sans Arabic","Segoe UI",Tahoma,sans-serif;
+  font-size:16px;line-height:1.7;
+  display:flex;flex-direction:column;height:100dvh;overflow:hidden;
+  overscroll-behavior:none;-webkit-text-size-adjust:100%;
+}
+button,select,input{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer}
+#bar{
+  display:flex;align-items:center;gap:10px;
+  padding:calc(8px + env(safe-area-inset-top)) 12px 8px;
+  background:rgba(10,14,19,.94);border-bottom:1px solid var(--line);
+  backdrop-filter:blur(8px);flex:0 0 auto;z-index:5;
+}
+.logo{
+  width:36px;height:36px;border-radius:12px;flex:0 0 auto;display:grid;place-items:center;
+  font-weight:700;font-size:18px;color:#0a0e13;
+  background:linear-gradient(150deg,var(--gold),var(--gold2) 60%,#8a6f2a);
+}
+.brand .t1{font-weight:700;font-size:16px;line-height:1.2}
+.brand .t2{font-size:11.5px;color:var(--dim2);line-height:1.3}
+#scroll{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:12px 12px calc(20px + env(safe-area-inset-bottom))}
+.card{
+  border:1px solid var(--line);border-radius:var(--r);
+  background:linear-gradient(180deg,#18222e,var(--card));
+  padding:13px 14px;margin-bottom:12px;
+}
+.h{font-size:13px;color:var(--gold);font-weight:700;letter-spacing:.02em;margin-bottom:10px}
+.hint{font-size:13px;color:var(--dim);line-height:1.6}
+.hint b{color:var(--txt);font-weight:600}
+.row{display:flex;gap:9px;flex-wrap:wrap}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:48px;padding:0 16px;border-radius:13px;
+  border:1px solid var(--line);background:var(--card2);color:var(--txt);
+  font-size:15px;font-weight:600;flex:1 1 auto;
+}
+.btn:active{transform:translateY(1px)}
+.btn.primary{
+  background:linear-gradient(160deg,#f0d79a,var(--gold) 45%,#b8912f);
+  border-color:#8a6f2a;color:#1a1408;font-weight:700;
+}
+.btn.danger{background:linear-gradient(160deg,#ff9a9a,#e05555);border-color:#8a3232;color:#2a0d0d}
+.btn.big{min-height:56px;font-size:17px;width:100%}
+.btn:disabled{opacity:.45}
+.btn.ghost{background:transparent}
+.meta{font-size:13px;color:var(--dim);margin-top:9px;min-height:20px}
+.meta b{color:var(--txt)}
+.timer{font-variant-numeric:tabular-nums;font-size:26px;font-weight:700;color:var(--gold);text-align:center;margin-top:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+label.fld{display:block;font-size:12.5px;color:var(--dim2);margin-bottom:5px}
+select{
+  width:100%;min-height:46px;border-radius:12px;padding:0 10px;
+  background:var(--card2);border:1px solid var(--line);color:var(--txt);
+  -webkit-appearance:none;appearance:none;
+}
+.slrow{display:flex;align-items:baseline;justify-content:space-between;margin:14px 0 4px;font-size:14px}
+.slrow b{color:var(--gold);font-size:16px;font-variant-numeric:tabular-nums}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent;margin:0;
+}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:#22303f}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:28px;height:28px;border-radius:50%;margin-top:-11px;
+  background:radial-gradient(circle at 35% 30%,#f6e3b6,var(--gold) 60%,#a98428);
+  border:1px solid #7d6423;
+}
+input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:#22303f}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border:1px solid #7d6423;border-radius:50%;background:var(--gold)}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--dim2);margin-top:-4px}
+.bar{height:8px;border-radius:99px;background:#1b2735;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold2),var(--gold));transition:width .15s linear}
+.progtxt{font-size:12.5px;color:var(--dim);text-align:center}
+.banner{
+  display:flex;gap:8px;align-items:flex-start;margin-bottom:12px;padding:10px 12px;border-radius:12px;
+  font-size:13.5px;line-height:1.55;background:var(--danger-bg);border:1px solid var(--danger-line);color:#ffc9c9;
+}
+.banner.warn{background:#2a2312;border-color:#5a4a1c;color:#f0d79a}
+.banner.ok{background:var(--mint-bg);border-color:var(--mint-line);color:#b7f0da}
+.banner b{color:#fff}
+.player{border:1px solid var(--line);border-radius:13px;padding:10px 12px;background:var(--bg2);margin-bottom:9px}
+.player .pl{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--dim2);margin-bottom:7px}
+.player .pl b{color:var(--txt);font-size:14px}
+.playbtn{
+  width:44px;height:44px;border-radius:12px;border:1px solid var(--line);
+  background:var(--card2);display:grid;place-items:center;font-size:16px;flex:0 0 auto;
+}
+.playbtn.on{background:var(--gold-bg);border-color:var(--gold-line);color:var(--gold)}
+.track{flex:1 1 auto;height:34px;display:flex;align-items:center;gap:1.5px;overflow:hidden}
+.track i{display:block;flex:1 1 0;min-width:1px;background:#2b3a4b;border-radius:1px}
+.track i.hot{background:var(--gold2)}
+.track.after i{background:#26443a}
+.track.after i.hot{background:var(--gold)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:11px 0}
+.stat{border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--bg2)}
+.stat .k{font-size:11.5px;color:var(--dim2)}
+.stat .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .v.good{color:var(--mint)}
+.stat .v.mid{color:var(--gold)}
+.notes{font-size:12.5px;color:var(--dim);line-height:1.75;margin:0;padding-inline-start:16px}
+.notes li{margin-bottom:5px}
+.foot{text-align:center;font-size:11.5px;color:var(--dim2);margin:4px 0 0}
+a{color:var(--gold)}
+</style>
+</head>
+<body>
+<header id="bar">
+  <div class="logo">♪</div>
+  <div class="brand">
+    <div class="t1">أوتو تيون</div>
+    <div class="t2">تصحيح النغم على الموبايل — من غير سيرفر</div>
+  </div>
+</header>
+<main id="scroll">
+  <div id="warn" class="banner" hidden></div>
+
+  <section class="card">
+    <div class="h">١ · الصوت</div>
+    <div class="row">
+      <button id="recBtn" class="btn primary">● سجّل من المايك</button>
+      <label class="btn" for="fileIn">📁 اختار ملف صوت</label>
+      <input id="fileIn" type="file" accept="audio/*" hidden>
+    </div>
+    <div id="timer" class="timer" hidden>0:00</div>
+    <div id="srcInfo" class="meta">لسه مفيش صوت. سجّل من المايك أو اختار ملف من التليفون.</div>
+  </section>
+
+  <section class="card">
+    <div class="h">٢ · السلّم وقوة التصحيح</div>
+    <div class="grid2">
+      <div>
+        <label class="fld" for="scaleSel">السلّم</label>
+        <select id="scaleSel"></select>
+      </div>
+      <div>
+        <label class="fld" for="rootSel">النغمة الأساسية</label>
+        <select id="rootSel"></select>
+      </div>
+    </div>
+    <div class="slrow"><span>قوة التصحيح</span><b id="strVal">100٪</b></div>
+    <input id="strength" type="range" min="0" max="100" step="1" value="100">
+    <div class="ticks"><span>0٪ زي الأصل</span><span>50٪ نص</span><span>100٪ على السلّم</span></div>
+    <div id="scaleHint" class="hint" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card">
+    <button id="goBtn" class="btn primary big">صحّح الصوت</button>
+    <div id="progWrap" hidden>
+      <div class="bar"><i id="progBar"></i></div>
+      <div id="progTxt" class="progtxt">…</div>
+    </div>
+  </section>
+
+  <section class="card" id="resCard" hidden>
+    <div class="h">٣ · اسمع وقارن</div>
+    <div class="player">
+      <div class="pl"><b>قبل</b><span id="beforeDur"></span></div>
+      <div class="row" style="flex-wrap:nowrap;align-items:center">
+        <button class="playbtn" id="playA" aria-label="شغّل الأصل">▶</button>
+        <div class="track" id="trackA"></div>
+      </div>
+    </div>
+    <div class="player">
+      <div class="pl"><b>بعد</b><span id="afterDur"></span></div>
+      <div class="row" style="flex-wrap:nowrap;align-items:center">
+        <button class="playbtn" id="playB" aria-label="شغّل المصحح">▶</button>
+        <div class="track after" id="trackB"></div>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="row">
+      <button id="dlBtn" class="btn">⬇ نزّل WAV</button>
+      <button id="againBtn" class="btn ghost">جرب تاني</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="h">إيه اللي بيحصل بالظبط</div>
+    <ul class="notes">
+      <li>الصفحة بتقرأ الصوت وتقيس النغمة (pitch) في كل لحظة، حوالي ٦٦ مرة في الثانية.</li>
+      <li>كل نغمة بتتقرّب لأقرب درجة في السلّم اللي انت اختارته، والقوة اللي انت حاططها بتحدد قد إيه نقرّب.</li>
+      <li>التصحيح بيحصل بإعادة تركيب الموجة على دورات النغمة الجديدة (PSOLA)، فمدة الصوت ما بتتغيرش.</li>
+      <li>كله جوه المتصفح على تليفونك. مفيش سيرفر، مفيش رفع، مفيش مفتاح.</li>
+      <li>اللي مش موجود: تصحيح لايف وانت بتغني، وتغيير الفورمانت (الصوت مش بيطلع بناتي ولا تقيل). التصحيح ده بعد التسجيل.</li>
+      <li>الصوت بيتحول لمونو عشان المعالجة، والملف اللي بيتنزل WAV 16-bit بمعدل 48 كيلو هرتز (اللي المتصفح بيشتغل بيه).</li>
+    </ul>
+  </section>
+  <p class="foot">بيشتغل على كروم موبايل. المايك محتاج الصفحة تفتح على https — ودي مفتوحة كده.</p>
+</main>
+<script>
+/*DSP_START*/
+"use strict";
+var AT = (function(){
+  var SCALES = {
+    chromatic:     {ar:"كرومي (كل النغمات)", notes:[0,100,200,300,400,500,600,700,800,900,1000,1100]},
+    major:         {ar:"ميجور", notes:[0,200,400,500,700,900,1100]},
+    minor:         {ar:"مينور طبيعي", notes:[0,200,300,500,700,800,1000]},
+    harmonicMinor: {ar:"مينور هارمونيك", notes:[0,200,300,500,700,800,1100]},
+    pentatonic:    {ar:"بنتاتونيك", notes:[0,200,400,700,900]},
+    bayati:        {ar:"بياتي (مقام)", notes:[0,150,300,500,700,800,1000]},
+    hijaz:         {ar:"هجاز (مقام)", notes:[0,100,400,500,700,800,1000]},
+    kurd:          {ar:"كرد (مقام)", notes:[0,100,300,500,700,800,1000]},
+    rast:          {ar:"راست (مقام)", notes:[0,200,400,500,700,900,1100]}
+  };
+  var NOTE_NAMES_AR = ["دو","دو♯","ري","ري♯","مي","فا","فا♯","صول","صول♯","لا","لا♯","سي"];
+
+  function centsOf(f){ return 1200*Math.log2(f/440); }
+  function freqOf(c){ return 440*Math.pow(2,c/1200); }
+
+  // ---- lowpass + decimation for pitch analysis ----
+  function lowpassDecimate(x, sr, target){
+    var factor = Math.max(1, Math.round(sr/target));
+    if (factor === 1) return {x: x, sr: sr};
+    var fc = Math.min(3600, (sr/factor)/2*0.85);
+    var w = 2*Math.PI*fc/sr, cw = Math.cos(w), sw = Math.sin(w);
+    var alpha = sw/(2*0.7071), a0 = 1+alpha;
+    var b0 = (1-cw)/2/a0, b1 = (1-cw)/a0, b2 = b0;
+    var a1 = -2*cw/a0, a2 = (1-alpha)/a0;
+    var n = Math.floor(x.length/factor), out = new Float32Array(n);
+    var x1=0,x2=0,y1=0,y2=0;
+    for (var i=0;i<x.length;i++){
+      var v = x[i];
+      var yv = b0*v + b1*x1 + b2*x2 - a1*y1 - a2*y2;
+      x2=x1; x1=v; y2=y1; y1=yv;
+      if (i % factor === 0){ var k=i/factor; if(k<n) out[k]=yv; }
+    }
+    return {x: out, sr: sr/factor};
+  }
+
+  // ---- YIN-style F0 per frame ----
+  function frameF0(y, sr, st, winLen, tauMin, tauMax, thr){
+    var d = new Float32Array(tauMax+2);
+    for (var tau=tauMin; tau<=tauMax; tau++){
+      var s=0, j=0;
+      for (; j<winLen; j++){ var df = y[st+j]-y[st+j+tau]; s += df*df; }
+      d[tau]=s;
+    }
+    var cm = new Float32Array(tauMax+2), run=0;
+    cm[tauMin]=1;
+    for (var tau2=tauMin+1; tau2<=tauMax; tau2++){
+      run += d[tau2];
+      cm[tau2] = run>0 ? d[tau2]*(tau2-tauMin)/run : 1;
+    }
+    var best=-1;
+    for (var t3=tauMin+1; t3<tauMax; t3++){
+      if (cm[t3] < thr){
+        while (t3+1 < tauMax && cm[t3+1] < cm[t3]) t3++;
+        best=t3; break;
+      }
+    }
+    if (best < 0){
+      var mv=1e9;
+      for (var t4=tauMin+1; t4<tauMax; t4++){ if (cm[t4]<mv){ mv=cm[t4]; best=t4; } }
+      if (mv > 0.42) return {f0:0, ap:mv};
+    }
+    // parabolic interpolation
+    var x0=cm[best-1], x1=cm[best], x2=cm[best+1];
+    var denom = (x0 - 2*x1 + x2);
+    var shift = denom !== 0 ? 0.5*(x0-x2)/denom : 0;
+    if (!(shift > -1 && shift < 1)) shift = 0;
+    var tauF = best + shift;
+    return {f0: sr/tauF, ap: cm[best]};
+  }
+
+  function pitchParams(sr){
+    return {
+      winLen: Math.round(0.040*sr),
+      hop: Math.max(1, Math.round(0.015*sr)),
+      tauMin: Math.max(2, Math.floor(sr/1000)),
+      tauMax: Math.round(sr/65),
+      thr: 0.20
+    };
+  }
+
+  // returns {f0:Float32Array, ap, hop, sr, frameTime}
+  function detectPitch(x, sr, opt){
+    opt = opt || {};
+    var dec = lowpassDecimate(x, sr, 8000);
+    var y = dec.x, asr = dec.sr, P = pitchParams(asr);
+    var nFrames = Math.max(0, Math.floor((y.length - P.winLen - P.tauMax)/P.hop) + 1);
+    var f0 = new Float32Array(nFrames), ap = new Float32Array(nFrames);
+    var from = opt.from || 0, to = Math.min(nFrames, opt.to == null ? nFrames : opt.to);
+    for (var i=from; i<to; i++){
+      var st = i*P.hop;
+      var r = frameF0(y, asr, st, P.winLen, P.tauMin, P.tauMax, P.thr);
+      f0[i] = r.f0; ap[i] = r.ap;
+    }
+    if (opt.partial) return {f0:f0, ap:ap, n:nFrames};
+    return finalizeTrack(f0, ap, asr, P.hop/asr);
+  }
+
+  function finalizeTrack(f0, ap, asr, frameTime){
+    var n = f0.length, i;
+    // median filter (5) over voiced frames
+    var med = new Float32Array(n);
+    for (i=0;i<n;i++){
+      var vals=[];
+      for (var k=-2;k<=2;k++){ var j=i+k; if (j>=0&&j<n&&f0[j]>0) vals.push(f0[j]); }
+      if (vals.length){ vals.sort(function(a,b){return a-b;}); med[i]=vals[vals.length>>1]; }
+      else med[i]=0;
+    }
+    // fill short gaps (<=3 frames) and drop isolated blips
+    var out = new Float32Array(n);
+    out.set(med);
+    for (i=0;i<n;i++){
+      if (out[i]===0){
+        var prev=-1, next=-1;
+        for (var a=i-1;a>=Math.max(0,i-3);a--) if (out[a]>0){ prev=a; break; }
+        for (var b=i+1;b<Math.min(n,i+4);b++) if (out[b]>0){ next=b; break; }
+        if (prev>=0 && next>=0) out[i] = Math.sqrt(out[prev]*out[next]);
+      }
+    }
+    var voiced = new Float32Array(n);
+    for (i=0;i<n;i++) voiced[i] = out[i]>0 ? 1 : 0;
+    return {f0:out, voiced:voiced, frameTime:frameTime, sr:asr};
+  }
+
+  function detectPitchAsync(x, sr, onProgress){
+    return new Promise(function(resolve){
+      var dec = lowpassDecimate(x, sr, 8000);
+      var y = dec.x, asr = dec.sr, P = pitchParams(asr);
+      var nFrames = Math.max(0, Math.floor((y.length - P.winLen - P.tauMax)/P.hop) + 1);
+      var f0 = new Float32Array(nFrames), ap = new Float32Array(nFrames);
+      var i = 0;
+      function step(){
+        var stop = Math.min(nFrames, i + 120);
+        for (; i<stop; i++){
+          var r = frameF0(y, asr, i*P.hop, P.winLen, P.tauMin, P.tauMax, P.thr);
+          f0[i]=r.f0; ap[i]=r.ap;
+        }
+        if (onProgress) onProgress(i/nFrames);
+        if (i < nFrames) setTimeout(step, 0);
+        else resolve(finalizeTrack(f0, ap, asr, P.hop/asr));
+      }
+      if (nFrames === 0) resolve(finalizeTrack(f0, ap, asr, P.hop/asr));
+      else setTimeout(step, 0);
+    });
+  }
+
+  // ---- scale snapping ----
+  function snapCents(c, scaleNotes, rootCents){
+    var rel = c - rootCents;
+    var oct = Math.floor(rel/1200);
+    var pc = rel - oct*1200; // 0..1200
+    var best = scaleNotes[0], bd = 1e9;
+    for (var i=0;i<scaleNotes.length;i++){
+      var a = scaleNotes[i], dd = Math.abs(pc-a);
+      if (dd < bd){ bd=dd; best=a; }
+      var a2 = scaleNotes[i]-1200, d2 = Math.abs(pc-a2);
+      if (d2 < bd){ bd=d2; best=a2; }
+      var a3 = scaleNotes[i]+1200, d3 = Math.abs(pc-a3);
+      if (d3 < bd){ bd=d3; best=a3; }
+    }
+    return rootCents + oct*1200 + best;
+  }
+
+  function noteName(cents){
+    var c = Math.round(cents);
+    var midi = Math.round(c/100) + 69;
+    var pc = ((midi % 12) + 12) % 12;
+    var oct = Math.floor(midi/12) - 1;
+    return NOTE_NAMES_AR[pc] + oct;
+  }
+
+  function lerpArr(arr, pos){
+    if (arr.length === 0) return 0;
+    if (pos <= 0) return arr[0];
+    if (pos >= arr.length-1) return arr[arr.length-1];
+    var i = Math.floor(pos), f = pos - i;
+    return arr[i]*(1-f) + arr[i+1]*f;
+  }
+
+  // ---- the correction itself ----
+  function correctPitch(x, sr, opt){
+    opt = opt || {};
+    var strength = opt.strength == null ? 1 : Math.max(0, Math.min(1, opt.strength));
+    var scaleNotes = opt.scaleNotes || SCALES.chromatic.notes;
+    var rootCents = (opt.root || 0)*100;
+    var track = opt.track || detectPitch(x, sr);
+    var f0 = track.f0, voiced = track.voiced, ft = track.frameTime;
+    var n = x.length, nF = f0.length, i;
+
+    var alphas = new Float32Array(nF), centsBefore = new Float32Array(nF);
+    var voicedCount = 0, sumAbsBefore = 0, sumAbsAfter = 0, maxCents = 0;
+    for (i=0;i<nF;i++){
+      var f = f0[i];
+      if (!(f > 0) || voiced[i] < 0.5){ alphas[i] = 1; centsBefore[i] = 0; continue; }
+      var c = centsOf(f);
+      var tc = snapCents(c, scaleNotes, rootCents);
+      var dev = c - tc;
+      centsBefore[i] = dev;
+      var ratio = Math.pow(freqOf(tc)/f, strength);
+      // never jump more than ~a third of an octave in one frame (guards octave errors)
+      ratio = Math.max(0.82, Math.min(1.22, ratio));
+      alphas[i] = ratio;
+      voicedCount++;
+      sumAbsBefore += Math.abs(dev);
+      sumAbsAfter += Math.abs(dev) * (1 - strength);
+      if (Math.abs(dev) > maxCents) maxCents = Math.abs(dev);
+    }
+
+    // analysis pitch marks from the f0 track (source periods)
+    var marks = [], t0 = 0, guard = 0;
+    while (t0 < n && guard++ < 1000000){
+      marks.push(t0);
+      var fm = lerpArr(f0, t0/(ft*sr));
+      var Pm = fm > 0 ? sr/fm : 0.012*sr;
+      if (!(Pm > 8)) Pm = 8;
+      if (Pm > 0.030*sr) Pm = 0.030*sr;
+      t0 += Pm;
+    }
+    var y = new Float32Array(n), wsum = new Float32Array(n);
+    var s = 0, grains = 0, mk = 0;
+    while (s < n){
+      var pos = s/(ft*sr);
+      var a = lerpArr(alphas, pos);
+      var vv = lerpArr(voiced, pos);
+      var ff = lerpArr(f0, pos);
+      var alpha, hop, Pg;
+      if (vv > 0.5 && ff > 0 && a > 0){ alpha = a; Pg = sr/ff; hop = Pg/alpha; }
+      else { alpha = 1; Pg = 0.012*sr; hop = Pg; }
+      if (!(Pg > 8)) Pg = 8;
+      if (Pg > 0.030*sr) Pg = 0.030*sr;
+      if (hop < 8) hop = 8;
+      if (hop > 0.030*sr) hop = 0.030*sr;
+      while (mk+1 < marks.length && Math.abs(marks[mk+1]-s) <= Math.abs(marks[mk]-s)) mk++;
+      var m = marks[mk];
+      var half = Pg;
+      var k0 = Math.max(0, Math.floor(s-half)), k1 = Math.min(n, Math.ceil(s+half));
+      for (var k=k0; k<k1; k++){
+        var arg = (k - s)/half;
+        if (arg < -1 || arg > 1) continue;
+        var w = 0.5 + 0.5*Math.cos(Math.PI*arg);
+        var sp = k - s + m;
+        if (sp < 0 || sp >= n-1) continue;
+        var i0 = Math.floor(sp), fr = sp - i0;
+        var v = x[i0]*(1-fr) + x[i0+1]*fr;
+        y[k] += v*w;
+        wsum[k] += w;
+      }
+      grains++;
+      s += hop;
+    }
+    for (i=0;i<n;i++) y[i] = wsum[i] > 0.02 ? y[i]/wsum[i] : 0;
+
+    // keep loudness close to the source, then soft-limit
+    var rIn = rms(x, Math.round(0.05*sr)), rOut = rms(y, Math.round(0.05*sr));
+    var gain = (rOut > 1e-6 && rIn > 1e-6) ? Math.min(4, rIn/rOut) : 1;
+    var peak = 0;
+    for (i=0;i<n;i++){ y[i] *= gain; var av = Math.abs(y[i]); if (av > peak) peak = av; }
+    if (peak > 0.98){ var g2 = 0.98/peak; for (i=0;i<n;i++) y[i] *= g2; }
+
+    var meanBefore = voicedCount ? sumAbsBefore/voicedCount : 0;
+    var meanAfter = voicedCount ? sumAbsAfter/voicedCount : 0;
+    return {
+      y: y,
+      stats: {
+        frames: nF, voicedFrames: voicedCount, grains: grains,
+        centsBefore: meanBefore, centsAfter: meanAfter, maxCents: maxCents,
+        duration: n/sr
+      }
+    };
+  }
+
+  function rms(x, win){
+    if (!win) win = 1;
+    var sum=0, cnt=0;
+    for (var i=0;i+win<=x.length;i+=win){
+      var s=0;
+      for (var j=0;j<win;j++){ var v=x[i+j]; s+=v*v; }
+      sum += Math.sqrt(s/win); cnt++;
+    }
+    return cnt ? sum/cnt : 0;
+  }
+
+  function measureDeviation(x, sr, scaleNotes, rootCents, stride){
+    stride = Math.max(1, stride || 1);
+    var dec = lowpassDecimate(x, sr, 8000), y = dec.x, asr = dec.sr, P = pitchParams(asr);
+    var nFrames = Math.max(0, Math.floor((y.length - P.winLen - P.tauMax)/P.hop) + 1);
+    var sum=0, cnt=0, maxd=0;
+    for (var i=0;i<nFrames;i+=stride){
+      var r = frameF0(y, asr, i*P.hop, P.winLen, P.tauMin, P.tauMax, P.thr);
+      if (!(r.f0 > 0)) continue;
+      var c = centsOf(r.f0);
+      var d = Math.abs(c - snapCents(c, scaleNotes, rootCents));
+      sum += d; cnt++;
+      if (d > maxd) maxd = d;
+    }
+    return {mean: cnt ? sum/cnt : 0, max: maxd, voiced: cnt, total: Math.ceil(nFrames/stride)};
+  }
+
+  function encodeWav(samples, sr){
+    var n = samples.length, buf = new ArrayBuffer(44 + n*2), view = new DataView(buf);
+    function str(off, s){ for (var i=0;i<s.length;i++) view.setUint8(off+i, s.charCodeAt(i)); }
+    str(0,"RIFF"); view.setUint32(4, 36+n*2, true); str(8,"WAVE");
+    str(12,"fmt "); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);
+    view.setUint32(24,sr,true); view.setUint32(28,sr*2,true); view.setUint16(32,2,true); view.setUint16(34,16,true);
+    str(36,"data"); view.setUint32(40, n*2, true);
+    var o = 44;
+    for (var i=0;i<n;i++){
+      var s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(o, s < 0 ? s*0x8000 : s*0x7fff, true);
+      o += 2;
+    }
+    return new Uint8Array(buf);
+  }
+
+  function peaks(x, count){
+    var out = new Float32Array(count), step = Math.floor(x.length/count) || 1;
+    for (var i=0;i<count;i++){
+      var m=0, st=i*step;
+      for (var j=0;j<step;j++){ var v=Math.abs(x[st+j]||0); if (v>m) m=v; }
+      out[i]=m;
+    }
+    return out;
+  }
+
+  return {
+    SCALES: SCALES, NOTE_NAMES_AR: NOTE_NAMES_AR,
+    centsOf: centsOf, freqOf: freqOf, noteName: noteName, snapCents: snapCents,
+    detectPitch: detectPitch, detectPitchAsync: detectPitchAsync,
+    correctPitch: correctPitch, measureDeviation: measureDeviation,
+    encodeWav: encodeWav, peaks: peaks, rms: rms
+  };
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = AT;
+/*DSP_END*/
+</script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var state = {
+    samples: null,      // Float32Array mono
+    sr: 0,
+    name: "",
+    dur: 0,
+    out: null,
+    outWavUrl: null,
+    rec: null, chunks: [], recStart: 0, recTimer: null,
+    ctx: null, srcNode: null, playing: null
+  };
+
+  // ---------- environment checks ----------
+  var warnEl = $("warn");
+  function showWarn(html, cls){
+    warnEl.className = "banner" + (cls ? " " + cls : "");
+    warnEl.innerHTML = html;
+    warnEl.hidden = false;
+  }
+  function hideWarn(){ warnEl.hidden = true; }
+  var secure = (window.isSecureContext !== false);
+  var hasGUM = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  if (!secure){
+    showWarn("<span>⚠️</span><div><b>الصفحة مش مفتوحة على https، فالمايك مش هيشتغل.</b> افتحها على الرابط بتاع GitHub Pages، أو استخدم زرار «اختار ملف صوت» — ده شغال عادي.</div>");
+  } else if (!hasGUM){
+    showWarn("<span>⚠️</span><div><b>المتصفح ده مش بيدّي المايك للصفحة.</b> التسجيل مش هيشتغل هنا، لكن اختيار ملف صوت شغال.</div>");
+  } else if (location.protocol === "file:"){
+    showWarn("<span>⚠️</span><div>الملف مفتوح من الجهاز، والمايك محتاج الصفحة على https.</div>");
+  }
+
+  function audioCtx(){
+    if (!state.ctx){
+      var C = window.AudioContext || window.webkitAudioContext;
+      state.ctx = new C();
+    }
+    if (state.ctx.state === "suspended") state.ctx.resume();
+    return state.ctx;
+  }
+
+  // ---------- scales UI ----------
+  var scaleSel = $("scaleSel"), rootSel = $("rootSel");
+  var scaleKeys = Object.keys(AT.SCALES);
+  scaleKeys.forEach(function(k){
+    var o = document.createElement("option");
+    o.value = k; o.textContent = AT.SCALES[k].ar;
+    scaleSel.appendChild(o);
+  });
+  scaleSel.value = "chromatic";
+  AT.NOTE_NAMES_AR.forEach(function(nm, i){
+    var o = document.createElement("option");
+    o.value = String(i);
+    o.textContent = nm + " (" + ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][i] + ")";
+    rootSel.appendChild(o);
+  });
+  rootSel.value = "9"; // A
+
+  var HINTS = {
+    chromatic: "كل النغمات نصف درجة. أقوى تصحيح وبيتقفل على أقرب نصف تون، والإحساس أشبه بأوتو تيون الكلاسيكي.",
+    major: "سلّم الميجور: ٧ نغمات في الأوكتاف. التصحيح بيقرّب لأقرب نغمة في السلّم، فالنغمات اللي بره السلّم بتتسحب جواه.",
+    minor: "المينور الطبيعي — مناسب للأغاني الحزينة والمقامات الغربية.",
+    harmonicMinor: "مينور هارمونيك: الدرجة السابعة مرفوعة، إحساس شرقي أكتر من المينور العادي.",
+    pentatonic: "خمس نغمات بس. أقوى تصحيح في القايمة — أي نغمة غلط بتتسحب لأقرب درجة من الخمسة.",
+    bayati: "مقام بياتي: فيه ربع تون (الدرجة التانية). مناسب للمقامات المصرية والشامية.",
+    hijaz: "مقام هجاز: التانية نصف تون والتالتة تون ونص — الإحساس الشرقي الواضح.",
+    kurd: "مقام كرد: تانية نصف تون وتالتة تون صغير.",
+    rast: "مقام راست: تالتة نصف تون وسابعة نصف تون."
+  };
+  function syncHint(){
+    var k = scaleSel.value;
+    var root = AT.NOTE_NAMES_AR[+rootSel.value];
+    var sc = AT.SCALES[k];
+    var notes = sc.notes.map(function(c){
+      var f = AT.freqOf(1200*Math.log2(440/440) + c + (+rootSel.value)*100);
+      return AT.noteName(c + (+rootSel.value)*100);
+    }).join(" · ");
+    $("scaleHint").innerHTML = (HINTS[k] || "") + "<br><b>النغمات على " + root + ":</b> " + notes;
+  }
+  scaleSel.addEventListener("change", syncHint);
+  rootSel.addEventListener("change", syncHint);
+  syncHint();
+
+  var strEl = $("strength"), strVal = $("strVal");
+  function syncStr(){ strVal.textContent = strEl.value + "٪"; }
+  strEl.addEventListener("input", syncStr);
+  syncStr();
+
+  // ---------- loading audio ----------
+  function fmtDur(s){
+    var m = Math.floor(s/60), r = Math.floor(s%60);
+    return m + ":" + (r<10?"0":"") + r;
+  }
+  function setSource(samples, sr, label){
+    state.samples = samples; state.sr = sr; state.dur = samples.length/sr;
+    state.name = label;
+    $("srcInfo").innerHTML = "جاهز: <b>" + label + "</b> — " + fmtDur(state.dur) + " · " + Math.round(sr/1000) + " كيلو هرتز";
+    $("goBtn").disabled = false;
+    $("resCard").hidden = true;
+  }
+
+  function mono(buf){
+    var ch = buf.numberOfChannels, n = buf.length;
+    if (ch === 1) return buf.getChannelData(0).slice(0);
+    var out = new Float32Array(n);
+    for (var c=0;c<ch;c++){
+      var d = buf.getChannelData(c);
+      for (var i=0;i<n;i++) out[i] += d[i]/ch;
+    }
+    return out;
+  }
+
+  async function decodeArrayBuffer(ab, label){
+    try {
+      var ctx = audioCtx();
+      var buf = await new Promise(function(res, rej){
+        ctx.decodeAudioData(ab, res, function(e){ rej(e || new Error("decode")); });
+      });
+      var s = mono(buf);
+      var lim = 180*ctx.sampleRate;
+      if (s.length > lim) s = s.subarray(0, lim);
+      setSource(s, ctx.sampleRate, label);
+    } catch(e){
+      showWarn("<span>⚠️</span><div><b>الملف ده مش مقروء في المتصفح.</b> جرّب WAV أو MP3 أو M4A. صيغة الـ " + (e && e.name ? e.name : "الملف") + " مش مدعومة.</div>");
+    }
+  }
+
+  $("fileIn").addEventListener("change", async function(ev){
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    hideWarn();
+    $("srcInfo").textContent = "بقرا الملف…";
+    var ab = await f.arrayBuffer();
+    await decodeArrayBuffer(ab, f.name);
+  });
+
+  // ---------- recording ----------
+  var recBtn = $("recBtn"), timerEl = $("timer");
+  function stopRecUI(){
+    recBtn.textContent = "● سجّل من المايك";
+    recBtn.classList.add("primary"); recBtn.classList.remove("danger");
+    timerEl.hidden = true;
+    if (state.recTimer) { clearInterval(state.recTimer); state.recTimer = null; }
+  }
+  recBtn.addEventListener("click", async function(){
+    if (state.rec && state.rec.state === "recording"){
+      state.rec.stop();
+      return;
+    }
+    if (!hasGUM){
+      showWarn("<span>⚠️</span><div>المتصفح مش بيدّي المايك. استخدم «اختار ملف صوت».</div>");
+      return;
+    }
+    try {
+      var stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1 }
+      });
+      var mime = "";
+      var cands = ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];
+      for (var i=0;i<cands.length;i++){
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(cands[i])) { mime = cands[i]; break; }
+      }
+      state.chunks = [];
+      state.rec = mime ? new MediaRecorder(stream, {mimeType:mime}) : new MediaRecorder(stream);
+      state.rec.ondataavailable = function(e){ if (e.data && e.data.size) state.chunks.push(e.data); };
+      state.rec.onstop = async function(){
+        stream.getTracks().forEach(function(t){ t.stop(); });
+        stopRecUI();
+        var blob = new Blob(state.chunks, {type: state.chunks[0] ? state.chunks[0].type : "audio/webm"});
+        if (!blob.size){ showWarn("<span>⚠️</span><div>التسجيل طلع فاضي. جرّب تاني.</div>"); return; }
+        $("srcInfo").textContent = "بفك التسجيل…";
+        var ab = await blob.arrayBuffer();
+        await decodeArrayBuffer(ab, "تسجيل من المايك");
+      };
+      state.rec.start();
+      hideWarn();
+      recBtn.textContent = "■ وقّف";
+      recBtn.classList.remove("primary"); recBtn.classList.add("danger");
+      timerEl.hidden = false; timerEl.textContent = "0:00";
+      state.recStart = Date.now();
+      state.recTimer = setInterval(function(){
+        var s = (Date.now() - state.recStart)/1000;
+        timerEl.textContent = fmtDur(s);
+        if (s >= 120) state.rec.stop();
+      }, 250);
+    } catch(e){
+      var msg = "المايك مش متاح.";
+      if (e && e.name === "NotAllowedError") msg = "<b>انت رفضت إذن المايك.</b> من كروم: اضغط على أيقونة القفل جنب العنوان ← Permissions ← Microphone ← Allow، وبعدين جرّب تاني.";
+      else if (e && e.name === "NotFoundError") msg = "مفيش مايك متاح على الجهاز.";
+      else if (e && e.name === "NotReadableError") msg = "المايك مشغول بتطبيق تاني. اقفل التطبيق التاني وجرّب.";
+      showWarn("<span>⚠️</span><div>" + msg + " وتقدر تستخدم «اختار ملف صوت» بدالها.</div>");
+    }
+  });
+
+  // ---------- process ----------
+  var goBtn = $("goBtn"), progWrap = $("progWrap"), progBar = $("progBar"), progTxt = $("progTxt");
+  function prog(p, txt){ progBar.style.width = Math.round(p*100) + "%"; if (txt) progTxt.textContent = txt; }
+
+  goBtn.addEventListener("click", async function(){
+    if (!state.samples) return;
+    goBtn.disabled = true;
+    progWrap.hidden = false;
+    prog(0.02, "بسمع النغمة…");
+    var t0 = performance.now();
+    var sc = AT.SCALES[scaleSel.value];
+    var root = +rootSel.value;
+    var strength = +strEl.value/100;
+    try {
+      var track = await AT.detectPitchAsync(state.samples, state.sr, function(p){
+        prog(0.02 + p*0.68, "بسمع النغمة… " + Math.round(p*100) + "٪");
+      });
+      prog(0.75, "بعيد تركيب النغمة…");
+      await new Promise(function(r){ setTimeout(r, 20); });
+      var res = AT.correctPitch(state.samples, state.sr, {
+        strength: strength, scaleNotes: sc.notes, root: root, track: track
+      });
+      prog(0.9, "بقيس النتيجة…");
+      await new Promise(function(r){ setTimeout(r, 20); });
+      var before = AT.measureDeviation(state.samples, state.sr, sc.notes, root*100, 3);
+      var after  = AT.measureDeviation(res.y, state.sr, sc.notes, root*100, 3);
+      var ms = Math.round(performance.now() - t0);
+      prog(1, "خلصت");
+      showResult(res.y, before, after, ms, strength, sc);
+    } catch(e){
+      progTxt.textContent = "حصلت مشكلة: " + (e && e.message ? e.message : e);
+    } finally {
+      goBtn.disabled = false;
+    }
+  });
+
+  // ---------- result ----------
+  function drawTrack(el, samples, sr){
+    el.innerHTML = "";
+    var bars = AT.peaks(samples, 64);
+    var mx = 0; bars.forEach(function(v){ if (v>mx) mx=v; });
+    mx = mx || 1;
+    for (var i=0;i<bars.length;i++){
+      var b = document.createElement("i");
+      var h = Math.max(2, Math.round(34*Math.pow(bars[i]/mx, 0.6)));
+      b.style.height = h + "px";
+      if (bars[i]/mx > 0.6) b.className = "hot";
+      el.appendChild(b);
+    }
+  }
+
+  function makeBuffer(samples, sr){
+    var ctx = audioCtx();
+    var b = ctx.createBuffer(1, samples.length, sr);
+    b.copyToChannel ? b.copyToChannel(samples, 0) : b.getChannelData(0).set(samples);
+    return b;
+  }
+
+  var bufA = null, bufB = null;
+  function stopPlay(){
+    if (state.srcNode){ try { state.srcNode.stop(); } catch(e){} state.srcNode = null; }
+    $("playA").classList.remove("on"); $("playB").classList.remove("on");
+    $("playA").textContent = "▶"; $("playB").textContent = "▶";
+    state.playing = null;
+  }
+  function play(which){
+    if (state.playing === which){ stopPlay(); return; }
+    stopPlay();
+    var b = which === "a" ? bufA : bufB;
+    if (!b) return;
+    var ctx = audioCtx();
+    var node = ctx.createBufferSource();
+    node.buffer = b; node.connect(ctx.destination);
+    node.onended = function(){ if (state.playing === which) stopPlay(); };
+    node.start();
+    state.srcNode = node; state.playing = which;
+    $(which === "a" ? "playA" : "playB").classList.add("on");
+    $(which === "a" ? "playA" : "playB").textContent = "❚❚";
+  }
+  $("playA").addEventListener("click", function(){ play("a"); });
+  $("playB").addEventListener("click", function(){ play("b"); });
+
+  function showResult(outSamples, before, after, ms, strength, sc){
+    stopPlay();
+    state.out = outSamples;
+    drawTrack($("trackA"), state.samples, state.sr);
+    drawTrack($("trackB"), outSamples, state.sr);
+    bufA = makeBuffer(state.samples, state.sr);
+    bufB = makeBuffer(outSamples, state.sr);
+    $("beforeDur").textContent = fmtDur(state.dur);
+    $("afterDur").textContent = fmtDur(outSamples.length/state.sr);
+
+    var drop = before.mean > 0 ? Math.round((1 - after.mean/before.mean)*100) : 0;
+    var cls = after.mean < 12 ? "good" : (after.mean < 30 ? "mid" : "");
+    $("stats").innerHTML =
+      '<div class="stat"><div class="k">انحراف النغم قبل</div><div class="v">' + Math.round(before.mean) + ' سنت</div></div>' +
+      '<div class="stat"><div class="k">انحراف النغم بعد</div><div class="v ' + cls + '">' + Math.round(after.mean) + ' سنت</div></div>' +
+      '<div class="stat"><div class="k">قد إيه اتقرّب</div><div class="v good">' + drop + '٪</div></div>' +
+      '<div class="stat"><div class="k">زمن المعالجة</div><div class="v">' + (ms/1000).toFixed(1) + ' ث</div></div>';
+
+    var wav = AT.encodeWav(outSamples, state.sr);
+    if (state.outWavUrl) URL.revokeObjectURL(state.outWavUrl);
+    state.outWavUrl = URL.createObjectURL(new Blob([wav], {type:"audio/wav"}));
+    $("resCard").hidden = false;
+    $("resCard").scrollIntoView({behavior:"smooth", block:"start"});
+  }
+
+  $("dlBtn").addEventListener("click", function(){
+    if (!state.outWavUrl) return;
+    var a = document.createElement("a");
+    a.href = state.outWavUrl;
+    a.download = "autotune-" + Date.now() + ".wav";
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $("againBtn").addEventListener("click", function(){
+    stopPlay();
+    $("resCard").hidden = true;
+    $("scroll").scrollTo({top:0, behavior:"smooth"});
+  });
+
+  window.__at = { state: state, AT: AT };
+})();
+</script>
+</body>
+</html>
