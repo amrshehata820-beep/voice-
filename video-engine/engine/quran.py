@@ -12,7 +12,7 @@ import subprocess
 import urllib.request
 import wave
 
-from . import audio, config, tts
+from . import align, audio, config, tts
 
 MARK = re.compile(r"\{\{\s*(\d{1,3})\s*[:：]\s*(\d{1,3})\s*\}\}")
 RECITERS = {
@@ -43,12 +43,12 @@ def segments(script):
             surah, ayah = int(m.group(1)), int(m.group(2))
             text = MARK.sub(" ", line).strip()
             if text:
-                out.append(("ayah", text, (surah, ayah)))
+                out.append(("ayah", text, (surah, ayah, None, None)))
         elif line.strip():
             text = line.strip()
             det = detect(text)
             if det:
-                out.append(("ayah", text, (det[0], det[1])))
+                out.append(("ayah", text, (det[0], det[1], det[3], det[4])))
             else:
                 out.append(("tts", text, None))
     return out
@@ -76,6 +76,39 @@ def fetch(surah, ayah, reciter="husary", log=print):
         return None
 
 
+def _raw(surah, ayah):
+    for s, a, _norm, raw in _index():
+        if s == surah and a == ayah:
+            return raw
+    return ""
+
+
+def _trim(full_wav, surah, ayah, i0, i1, dst, log=print):
+    """Cut the recitation down to the words the script actually quotes."""
+    raw = _raw(surah, ayah)
+    words = raw.split()
+    try:
+        dur = audio.duration(full_wav)
+        toks = align.align(raw, full_wav, dur)
+    except Exception as exc:  # noqa: BLE001
+        log("[quran] محاذاة التلاوة فشلت: %s" % exc)
+        return False
+    if len(toks) != len(words) or i1 > len(toks):
+        log("[quran] المحاذاة رجّعت %d كلمة والمكتوب %d" % (len(toks), len(words)))
+        return False
+    t0 = max(0.0, toks[i0]["start"] - 0.12)
+    t1 = min(dur, toks[i1 - 1]["end"] + 0.15)
+    if t1 - t0 < 1.0:
+        return False
+    fade_out = max(0.0, (t1 - t0) - 0.10)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error",
+                    "-ss", "%.3f" % t0, "-to", "%.3f" % t1, "-i", full_wav,
+                    "-af", "afade=t=in:st=0:d=0.08,afade=t=out:st=%.3f:d=0.08" % fade_out,
+                    "-ar", "24000", "-ac", "1", dst], check=True)
+    log("[quran] اتقصت التلاوة: %.2f → %.2f ثانية" % (t0, t1))
+    return True
+
+
 def _to_wav(src, dst):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src,
                     "-ar", "24000", "-ac", "1", dst], check=True)
@@ -94,7 +127,17 @@ def build_audio(script, voice="Charon", speed=1.0, reciter="husary", log=print,
         if kind == "ayah":
             mp3 = fetch(ref[0], ref[1], reciter, log=log)
             if mp3:
-                _to_wav(mp3, dst)
+                full = os.path.join(work, "full_%02d.wav" % i)
+                _to_wav(mp3, full)
+                i0, i1 = ref[2], ref[3]
+                total = len(_raw(ref[0], ref[1]).split())
+                if i0 is None or i1 is None or (i0 == 0 and i1 >= total):
+                    os.replace(full, dst)
+                elif not _trim(full, ref[0], ref[1], i0, i1, dst, log=log):
+                    warnings.append("آية %d:%d اتقريت بالـTTS (المحاذاة فشلت)" % (ref[0], ref[1]))
+                    log("[quran] تحذير: %s" % warnings[-1])
+                    vo = tts.synth(text, voice)
+                    _to_wav(vo["path"], dst)
             else:
                 warnings.append("آية %d:%d اتقريت بالـTTS" % ref)
                 log("[quran] تحذير: %s" % warnings[-1])
@@ -145,6 +188,8 @@ def retime(tokens, spans):
         i += n
         if kind != "ayah" or not block:
             continue
+        for w in block:
+            w["ayah"] = True
         weights = [max(1, len(w["text"])) for w in block]
         total = float(sum(weights)) or 1.0
         cur = t0
@@ -185,7 +230,7 @@ def _index():
     if _INDEX is None:
         with open(DATA, encoding="utf-8") as f:
             rows = json.load(f)
-        _INDEX = [(r[0], r[1], normalize(r[2])) for r in rows]
+        _INDEX = [(r[0], r[1], normalize(r[2]), r[2]) for r in rows]
     return _INDEX
 
 
@@ -200,15 +245,22 @@ def detect(line, threshold=0.82):
     if len(words) < 3:
         return None
     needle = " " + " ".join(words) + " "
-    best, best_ref = 0.0, None
     index = _index()
-    for surah, ayah, norm in index:
-        if needle in " " + norm + " ":
-            return (surah, ayah, 1.0)
-    for surah, ayah, norm in index:
+    for surah, ayah, norm, _raw in index:
+        joined = " " + norm + " "
+        pos = joined.find(needle)
+        if pos >= 0:
+            i0 = len(joined[:pos].split())
+            return (surah, ayah, 1.0, i0, i0 + len(words))
+    best, best_row = 0.0, None
+    for surah, ayah, norm, _raw in index:
         r = difflib.SequenceMatcher(None, " ".join(words), norm).ratio()
         if r > best:
-            best, best_ref = r, (surah, ayah)
-    if best >= threshold:
-        return (best_ref[0], best_ref[1], round(best, 3))
+            best, best_row = r, (surah, ayah, norm)
+    if best >= threshold and best_row:
+        total = len(best_row[2].split())
+        # Only trust a fuzzy hit when the line really is the whole ayah:
+        # a loose match must never pull in words the user did not write.
+        if len(words) >= 0.85 * total:
+            return (best_row[0], best_row[1], round(best, 3), 0, total)
     return None
