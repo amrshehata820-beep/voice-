@@ -8,6 +8,7 @@ import json
 import os
 import random
 import time
+import subprocess
 import urllib.error
 import urllib.request
 import wave
@@ -54,6 +55,89 @@ def _slug(text, model, voice):
     return h.hexdigest()[:20]
 
 
+# Groq keeps speaking Arabic when Gemini's quota is gone. Its TTS takes a
+# short input, so a long script is spoken in pieces and joined back.
+GROQ_URL = "https://api.groq.com/openai/v1/audio/speech"
+GROQ_MODEL = os.environ.get("VS_GROQ_TTS_MODEL", "canopylabs/orpheus-arabic-saudi")
+GROQ_VOICE = os.environ.get("VS_GROQ_TTS_VOICE", "fahad")
+GROQ_CHARS = 190
+GROQ_KEY_FILE = os.environ.get(
+    "GROQ_KEY_FILE",
+    "/home/sandbox/.vault/groq-api-key-db96a8/password")
+
+
+def _groq_key():
+    env = os.environ.get("GROQ_API_KEY")
+    if env and env.strip():
+        return env.strip()
+    with open(GROQ_KEY_FILE) as f:
+        return f.read().strip()
+
+
+def _pieces(text, limit=GROQ_CHARS):
+    out, cur = [], ""
+    for w in text.split():
+        if cur and len(cur) + 1 + len(w) > limit:
+            out.append(cur)
+            cur = w
+        else:
+            cur = (cur + " " + w).strip()
+    if cur:
+        out.append(cur)
+    return out or [text]
+
+
+def synth_groq(text, log=print):
+    """Speak `text` with Groq TTS, in pieces, as one 24 kHz mono WAV."""
+    os.makedirs(CACHE, exist_ok=True)
+    slug = hashlib.sha256(
+        (text + GROQ_MODEL + GROQ_VOICE).encode("utf-8")).hexdigest()[:20]
+    out = os.path.join(CACHE, slug + "_groq.wav")
+    meta_path = out + ".json"
+    if os.path.exists(out) and os.path.exists(meta_path):
+        meta = json.load(open(meta_path))
+        meta["cached"] = True
+        return meta
+
+    key = _groq_key()
+    parts = _pieces(text)
+    log("[tts] Groq fallback: %d piece(s)" % len(parts))
+    wavs = []
+    for i, part in enumerate(parts):
+        body = json.dumps({"model": GROQ_MODEL, "input": part,
+                           "voice": GROQ_VOICE,
+                           "response_format": "wav"}).encode()
+        req = urllib.request.Request(
+            GROQ_URL, data=body,
+            headers={"Authorization": "Bearer " + key,
+                     "Content-Type": "application/json",
+                     "User-Agent": "VoiceStudio/1.0"})
+        with urllib.request.urlopen(req, timeout=180) as r:
+            data = r.read()
+        raw = os.path.join(CACHE, "%s_p%02d.raw.wav" % (slug, i))
+        with open(raw, "wb") as f:
+            f.write(data)
+        fixed = os.path.join(CACHE, "%s_p%02d.wav" % (slug, i))
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw,
+                        "-ar", "24000", "-ac", "1", fixed], check=True)
+        wavs.append(fixed)
+
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(24000)
+        for p in wavs:
+            with wave.open(p) as r:
+                w.writeframes(r.readframes(r.getnframes()))
+    with wave.open(out) as w:
+        dur = w.getnframes() / float(w.getframerate())
+    meta = {"path": out, "duration": round(dur, 3), "mime": "audio/wav",
+            "voice": GROQ_VOICE, "model": GROQ_MODEL, "engine": "groq",
+            "cached": False}
+    json.dump(meta, open(meta_path, "w"), ensure_ascii=False)
+    return meta
+
+
 class QuotaExhausted(RuntimeError):
     """This model's quota is gone; the next model may still work."""
 
@@ -71,7 +155,15 @@ def synth(text, voice="Charon", model=None, style=None):
         except QuotaExhausted as exc:
             last = exc
             continue
-    raise RuntimeError("كل موديلات الصوت رجّعت 429 (حصة خلصت): " + str(last))
+        except Exception as exc:  # noqa: BLE001 - any Gemini failure falls back
+            last = exc
+            break
+    print("[tts] Gemini TTS unavailable (%s) - falling back to Groq" % last, flush=True)
+    try:
+        return synth_groq(text, log=print)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError("كل موديلات الصوت رجّعت 429 (حصة خلصت): %s | Groq: %s"
+                           % (last, exc))
 
 
 def _synth_one(text, voice="Charon", model=MODEL, style=None):
