@@ -4,6 +4,8 @@ Every word is rendered through libraqm (harfbuzz + fribidi), so letters join
 and the bidi order is right. Words are rendered once and cached as RGBA
 sprites; the frame loop only pastes them.
 """
+import os
+
 import re
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -27,12 +29,27 @@ def normalize(tok):
     return t.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
 
 
-_DISP = re.compile(r"[.،,!?;:؛؟…\"'«»()\[\]\-–—]+")
+# display text drops punctuation, the verse brackets, any Arabic-Indic or
+# Persian digit (an ayah number must never sit inside a caption line) and the
+# Quranic annotation signs that render as ornaments.
+_DISP = re.compile(
+    "[.،,!?;:؛؟…\"'«»()\\[\\]\\-–—\uFD3E\uFD3F"
+    "\u0660-\u0669\u06F0-\u06F9\u06DD\u06DE\u06E9\u08E2]+")
+
+
+_HARAKAT = re.compile("[\u064B-\u0655\u0670\u06D6-\u06ED\u0640]+")
 
 
 def display_text(tok):
     t = _DISP.sub("", tok).strip()
     return t if t else tok
+
+
+def bare_text(tok):
+    """Display text with the vowel marks dropped: on a small caption the
+    shadda and fatha above a letter read as a digit inside the word."""
+    t = _HARAKAT.sub("", display_text(tok)).strip()
+    return t if t else display_text(tok)
 
 
 def tokenize(script):
@@ -106,7 +123,9 @@ def build_chunks(tokens, glyphs, max_w, max_words=4, pause=0.35, hold=0.28):
     Display text drops sentence punctuation: captions read cleaner and some
     Arabic display fonts have no Latin punctuation glyph at all.
     """
-    tokens = [dict(t, text=display_text(t["text"])) for t in tokens]
+    bare = os.environ.get("AYAH_BARE") == "1"
+    tokens = [dict(t, text=(bare_text(t["text"]) if (bare and t.get("ayah"))
+                            else display_text(t["text"]))) for t in tokens]
     chunks, cur = [], []
     for i, tok in enumerate(tokens):
         if not cur:
@@ -115,7 +134,10 @@ def build_chunks(tokens, glyphs, max_w, max_words=4, pause=0.35, hold=0.28):
         prev = tokens[i - 1]
         gap = tok["start"] - prev["end"]
         w = line_width(cur + [tok], glyphs)
-        if gap > pause or len(cur) >= max_words or w > max_w:
+        # a verse word is set in the Quran face: it never shares a line with
+        # ordinary words, so the two never share a baseline or collide.
+        mixed = bool(tok.get("ayah")) != bool(cur[-1].get("ayah"))
+        if mixed or gap > pause or len(cur) >= max_words or w > max_w:
             chunks.append(cur)
             cur = [tok]
         else:

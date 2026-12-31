@@ -93,7 +93,7 @@ def prepare(script, voice="Charon", bg_dir=None, hook=None, speed=1.0, style=Non
     return ctx
 
 
-def render(ctx, template_name, palette_name, out_path, crf=19, preset="medium",
+def render(ctx, template_name, palette_name, out_path, crf=19, preset="faster",
            verbose=True):
     from templates import REGISTRY
     tpl_cls = REGISTRY[template_name]
