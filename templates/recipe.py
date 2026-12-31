@@ -39,6 +39,7 @@ class RecipeTemplate(TemplateBase):
         scenes = self.recipe.get("scenes") or []
         self.scene_words = max(1, int(self.recipe.get("scene_words", 7)))
         self.photo_off = int(self.recipe.get("photo_offset", 0) or 0)
+        self.scene_images = [p for p in (getattr(self.ctx, "scene_images", None) or [])]
         self.glyphs = {k: textutil.Glyphs(self.FONT, max(48, int(self.CAPTION_SIZE * v)))
                        for k, v in SIZES.items()}
         # lines are measured at the largest size a scene can ask for, so a
@@ -101,7 +102,8 @@ class RecipeTemplate(TemplateBase):
         if motion == "drift":
             dx += (k - 0.5) * 40.0
 
-        img = photo.shot(i + self.photo_off, W, H, self.p, scale, dx, dy)
+        src = self.scene_images[i] if i < len(self.scene_images) and self.scene_images[i] else (i + self.photo_off)
+        img = photo.shot(src, W, H, self.p, scale, dx, dy)
         if img is None:
             return self._fallback_bg(t, k)
         return img

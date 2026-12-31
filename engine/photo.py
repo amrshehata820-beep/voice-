@@ -38,15 +38,25 @@ def _cover(im, w, h):
 
 
 def base(idx, W, H, palette):
-    """Prepared photo at (W*ZOOM, H*ZOOM) with mean luminance TARGET_MEAN."""
-    key = (idx, W, H, tuple(palette["bg"]), tuple(palette["bg2"]))
+    """Prepared photo at (W*ZOOM, H*ZOOM) with mean luminance TARGET_MEAN.
+
+    `idx` is a scene picture path when the scene has its own, else a number
+    that picks from the shared library.
+    """
+    key = (str(idx), W, H, tuple(palette["bg"]), tuple(palette["bg2"]))
     hit = _CACHE.get(key)
     if hit is not None:
         return hit
-    files = paths()
-    if not files:
-        return None
-    im = Image.open(files[idx % len(files)]).convert("RGB")
+    if isinstance(idx, str):
+        if not os.path.exists(idx):
+            return None
+        src_path = idx
+    else:
+        files = paths()
+        if not files:
+            return None
+        src_path = files[idx % len(files)]
+    im = Image.open(src_path).convert("RGB")
     im = _cover(im, int(W * ZOOM), int(H * ZOOM))
     a = np.asarray(im, dtype=np.float32)
     tint = np.array(palette["bg"], dtype=np.float32)
@@ -78,7 +88,9 @@ def shot(idx, W, H, palette, scale, dx, dy, q=0.6):
         return None
     w, h = max(2, int(W * q)), max(2, int(H * q))
     Ws, Hs = src.size
-    a = 1.0 / max(scale, 1.001)
+    # the source is ZOOM times the frame, the window is 1/scale of the frame:
+    # in source pixels that is ZOOM/(scale*q) per output pixel
+    a = ZOOM / (max(scale, 1.001) * q)
     c = (Ws - w * a) / 2.0 + dx * q
     f = (Hs - h * a) / 2.0 + dy * q
     small = src.transform((w, h), Image.AFFINE, (a, 0, c, 0, a, f),
@@ -99,7 +111,7 @@ def lock(img, target=TARGET_MEAN):
     mean = float(np.asarray(small, dtype=np.float32).mean())
     if mean < 1.0:
         return img
-    gain = max(0.70, min(1.70, target / mean))
+    gain = max(0.30, min(2.50, target / mean))
     lut = [min(255, int(v * gain + 0.5)) for v in range(256)]
     if img.mode == "RGB":
         lut = lut * 3
