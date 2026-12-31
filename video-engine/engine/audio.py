@@ -58,3 +58,33 @@ def respeed(src, speed):
              "-filter:a", "atempo=%.3f" % speed,
              "-ar", "24000", "-ac", "1", out_path], check=True)
     return out_path
+
+
+def pad(path, seconds, rate=24000):
+    """Append silence so the voice track ends exactly with the picture."""
+    if seconds <= 0:
+        return path
+    with wave.open(path, "rb") as r:
+        params = r.getparams()
+        frames = r.readframes(r.getnframes())
+    out = path
+    with wave.open(out, "wb") as w:
+        w.setparams(params)
+        w.writeframes(frames)
+        w.writeframes(b"\x00\x00" * int(rate * seconds))
+    return out
+
+
+def join(pieces, gap, out_path, rate=24000):
+    """Concatenate WAVs with `gap` seconds of silence between them."""
+    with wave.open(out_path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        sil = b"\x00\x00" * int(rate * gap)
+        for i, p in enumerate(pieces):
+            with wave.open(p) as r:
+                w.writeframes(r.readframes(r.getnframes()))
+            if i + 1 < len(pieces) and gap > 0:
+                w.writeframes(sil)
+    return out_path
