@@ -69,6 +69,11 @@ jobs:
           mkdir -p job
           python -c "import os,pathlib; p=pathlib.Path('job/script.txt'); p.write_text(os.environ['SCRIPT_TEXT'], encoding='utf-8'); print('chars:', len(os.environ['SCRIPT_TEXT']))"
 
+      - name: Install ffmpeg (only when the image has none)
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then ffmpeg -version | head -1
+          else sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+
       - name: Install python deps
         run: pip install -q -r video-engine/requirements.txt
 
@@ -146,9 +151,12 @@ jobs:
           import json, os, subprocess, pathlib
           job = os.environ['JOB']
           meta = json.loads(pathlib.Path('job/meta.json').read_text(encoding='utf-8'))
-          out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                                "-of", "default=nw=1:nk=1", "job/kit.mp4"],
-                               capture_output=True, text=True).stdout.strip()
+          try:
+              out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                    "-of", "default=nw=1:nk=1", "job/kit.mp4"],
+                                   capture_output=True, text=True).stdout.strip()
+          except Exception:
+              out = ""            # no ffprobe on the runner: keep the duration from make_props
           if out:
               meta["duration_s"] = round(float(out), 2)
           pathlib.Path("renders/%s/meta.json" % job).write_text(
