@@ -116,7 +116,7 @@ def _to_wav(src, dst):
 
 
 def build_audio(script, voice="Charon", speed=1.0, reciter="husary", log=print,
-                segs=None):
+                segs=None, pause=None):
     """One WAV: spoken lines at `speed`, verses as the reciter recorded them."""
     work = os.path.join(config.CACHE_DIR, "quran_join")
     os.makedirs(work, exist_ok=True)
@@ -152,7 +152,8 @@ def build_audio(script, voice="Charon", speed=1.0, reciter="husary", log=print,
         pieces.append(dst)
 
     out = os.path.join(work, "voice.wav")
-    gap = b"\x00\x00" * int(24000 * GAP)
+    gap_s = GAP if pause is None else max(0.0, float(pause))
+    gap = b"\x00\x00" * int(24000 * gap_s)
     spans = []
     clock = 0.0
     with wave.open(out, "wb") as w:
@@ -169,7 +170,7 @@ def build_audio(script, voice="Charon", speed=1.0, reciter="husary", log=print,
             clock += d
             if i + 1 < len(pieces):
                 w.writeframes(gap)
-                clock += GAP
+                clock += gap_s
     return out, warnings, spans
 
 
