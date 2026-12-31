@@ -61,9 +61,16 @@ class TemplateBase:
         self.p = ctx.palette
         self.W, self.H = ctx.W, ctx.H
         self.g = textutil.Glyphs(self.FONT, self.CAPTION_SIZE)
+        try:
+            self.g_ayah = textutil.Glyphs("amiri_quran", int(self.CAPTION_SIZE * 1.02))
+        except Exception:
+            self.g_ayah = None
         self.chunks = textutil.build_chunks(
             ctx.tokens, self.g, int(self.W * self.MAX_W_RATIO),
             self.MAX_WORDS, self.PAUSE)
+        for c in self.chunks:
+            for w in c["words"]:
+                w["ayah"] = bool(w.get("ayah"))
         self.setup()
         self.base = self.build_bg()
 
