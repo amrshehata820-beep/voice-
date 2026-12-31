@@ -726,6 +726,10 @@ function finish(rec, meta){
   }catch(e){}
   var eng = meta.engine === "arabic-motion-kit" ? "قالب الموشن" : "المحرك الحالي";
   $("resTpl").textContent = eng + " · " + (meta.palette || rec.palette);
+  if(meta.voice_engine && meta.voice_engine !== "gemini"){
+    $("resTpl").textContent += " · الصوت: " + (meta.voice_model || meta.voice_engine) +
+      " مش " + (meta.voice || "اللي اخترته") + " (حصة Gemini خلصت)";
+  }
   $("openRun").href = "https://github.com/"+OWNER+"/"+REPO+"/actions";
   $("result").classList.remove("hidden");
 
