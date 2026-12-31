@@ -120,11 +120,23 @@ class RecipeTemplate(TemplateBase):
                   dim_unspoken=False,
                   alt_glyphs=getattr(self, "g_ayah", None))
         alpha = cap.split()[3]
-        small = alpha.resize((W // 2, hh // 2), Image.BILINEAR).filter(
-            ImageFilter.GaussianBlur(7))
+        # a soft dark plaque behind the line: the photo behind it can be
+        # anything, and the text still reads. Fixed shape, fixed opacity.
         shadow = Image.new("RGBA", (W, hh), (0, 0, 0, 0))
-        shadow.putalpha(small.resize((W, hh), Image.BILINEAR).point(
-            lambda v: int(v * 0.80)))
+        box = alpha.getbbox()
+        if box:
+            pad = 46
+            x0, y0 = max(0, box[0] - pad), max(0, box[1] - pad)
+            x1, y1 = min(W, box[2] + pad), min(hh, box[3] + pad)
+            ImageDraw.Draw(shadow).rounded_rectangle(
+                (x0, y0, x1, y1), radius=52, fill=(0, 0, 0, 108))
+            shadow = shadow.filter(ImageFilter.GaussianBlur(24))
+        small = alpha.resize((W // 2, hh // 2), Image.BILINEAR).filter(
+            ImageFilter.GaussianBlur(6))
+        halo = Image.new("RGBA", (W, hh), (0, 0, 0, 0))
+        halo.putalpha(small.resize((W, hh), Image.BILINEAR).point(
+            lambda v: int(v * 0.95)))
+        shadow.alpha_composite(halo)
         return (cap, shadow), top
 
     def frame(self, t):
@@ -157,7 +169,7 @@ class RecipeTemplate(TemplateBase):
             cy = int(H * POSITIONS.get(pos, 0.50))
             (cap, shadow), top = self._caption_layer(ch, t, g, spec, cy)
             img = img.convert("RGBA")
-            img.alpha_composite(shadow, (0, top + 7))
+            img.alpha_composite(shadow, (0, top + 3))
             img.alpha_composite(cap, (0, top))
             img = img.convert("RGB")
         return photo.lock(img)
