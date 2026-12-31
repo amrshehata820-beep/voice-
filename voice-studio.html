@@ -148,21 +148,24 @@
   </section>
 </main>
 
-<footer>الصوت من Gemini TTS · مفتاحك متخزن على جهازك بس</footer>
+<footer>Gemini + Groq · المفاتيح على جهازك بس · لو مصدر خلص رصيده الصفحة بتحوّل للتاني لوحدها</footer>
 
 <div class="sheet hidden" id="settings">
   <div class="panel">
     <h2>الإعدادات</h2>
-    <p>مفتاح Gemini API بتاعك. بيتخزن في المتصفح على الجهاز ده بس، ومش بيتبعت لحد غير جوجل وقت توليد الصوت.</p>
-    <input type="password" id="keyInput" placeholder="AIza…" autocomplete="off" spellcheck="false">
+    <p>المفاتيح بتتخزن في المتصفح على الجهاز ده بس. كل مصدر له رصيده المجاني المستقل، والصفحة بتحوّل لواحد تاني لما واحد يخلص.</p>
+    <div class="lbl"><span>مفتاح Gemini</span><span id="gState">—</span></div>
+    <input type="password" id="gKeyInput" placeholder="AIza…" autocomplete="off" spellcheck="false">
+    <div class="lbl" style="margin-top:14px"><span>مفتاح Groq</span><span id="qState">—</span></div>
+    <input type="password" id="qKeyInput" placeholder="gsk_…" autocomplete="off" spellcheck="false">
     <div class="actions">
-      <button class="btn acc" id="saveKey">حفظ المفتاح</button>
+      <button class="btn acc" id="saveKey">حفظ المفاتيح</button>
       <button class="btn" id="closeSettings">قفل</button>
     </div>
     <div class="actions">
-      <button class="btn" id="delKey" style="color:var(--err)">مسح المفتاح من الجهاز</button>
+      <button class="btn" id="delKey" style="color:var(--err)">مسح المفاتيح من الجهاز</button>
     </div>
-    <div class="note">بتجيب مفتاح منين؟ من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> — مجاني، والحصة اليومية كافية للاستخدام العادي.</div>
+    <div class="note">مفتاح Gemini من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>، ومفتاح Groq من <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq Console</a>. الاتنين مجانيين.</div>
   </div>
 </div>
 
@@ -170,30 +173,39 @@
 (function(){
   "use strict";
 
-  var API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
-  var MODEL_MAIN = "gemini-3.8-flash-tts";
-  var MODEL_FALLBACK = "gemini-3.8-flash-lite-tts";
+  var GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
+  var GEMINI_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+  var GROQ_URL = "https://api.groq.com/openai/v1/audio/speech";
+  var GROQ_MODEL = "canopylabs/orpheus-arabic-saudi";
+  var GROQ_CHUNK = 190, GROQ_MAX_CHARS = 1400;
   var MAX_CHARS = 5000;
-  var LS_KEY="vs_gemini_key", LS_VOICE="vs_voice", LS_SPEED="vs_speed";
+  var LS_GEM="vs_gemini_key", LS_GROQ="vs_groq_key", LS_VOICE="vs_voice", LS_SPEED="vs_speed";
+  var LS_GMODEL="vs_gemini_model";
   var MAX_HISTORY = 10;
 
   var VOICES = [
-    {id:"Achird",       ar:"أشيرد",        d:"ودود ودافئ",        g:"رجالي"},
-    {id:"Kore",         ar:"كوري",          d:"حازمة وواضحة",      g:"نسائي"},
-    {id:"Puck",         ar:"باك",           d:"حيوي ومتحمس",       g:"رجالي"},
-    {id:"Charon",       ar:"كارون",         d:"عميق ومعلوماتي",    g:"رجالي"},
-    {id:"Aoede",        ar:"أويد",          d:"خفيف ومنعش",        g:"نسائي"},
-    {id:"Leda",         ar:"ليدا",          d:"شبابي وصغير",       g:"نسائي"},
-    {id:"Orus",         ar:"أوروس",         d:"قوي وواثق",         g:"رجالي"},
-    {id:"Sulafat",      ar:"سولافات",       d:"دافئ وحنون",        g:"نسائي"},
-    {id:"Algenib",      ar:"ألجنيب",        d:"أجشّ وخشن",         g:"رجالي"},
-    {id:"Zephyr",       ar:"زفير",          d:"مشرق وحيوي",        g:"نسائي"},
-    {id:"Sadaltager",   ar:"سادالتاجر",     d:"متمكن وواثق",       g:"رجالي"},
-    {id:"Gacrux",       ar:"جاكروكس",       d:"ناضج وهادئ",        g:"نسائي"}
+    {src:"g", id:"g:Achird",     ar:"أشيرد",     d:"ودود ودافئ",     g:"رجالي"},
+    {src:"g", id:"g:Kore",       ar:"كوري",      d:"حازمة وواضحة",   g:"نسائي"},
+    {src:"g", id:"g:Puck",       ar:"باك",       d:"حيوي ومتحمس",    g:"رجالي"},
+    {src:"g", id:"g:Charon",     ar:"كارون",     d:"عميق ومعلوماتي", g:"رجالي"},
+    {src:"g", id:"g:Aoede",      ar:"أويد",      d:"خفيف ومنعش",     g:"نسائي"},
+    {src:"g", id:"g:Leda",       ar:"ليدا",      d:"شبابي وصغير",    g:"نسائي"},
+    {src:"g", id:"g:Orus",       ar:"أوروس",     d:"قوي وواثق",      g:"رجالي"},
+    {src:"g", id:"g:Sulafat",    ar:"سولافات",   d:"دافئ وحنون",     g:"نسائي"},
+    {src:"g", id:"g:Algenib",    ar:"ألجنيب",    d:"أجشّ وخشن",      g:"رجالي"},
+    {src:"g", id:"g:Zephyr",     ar:"زفير",      d:"مشرق وحيوي",     g:"نسائي"},
+    {src:"g", id:"g:Sadaltager", ar:"سادالتاجر", d:"متمكن وواثق",    g:"رجالي"},
+    {src:"g", id:"g:Gacrux",     ar:"جاكروكس",   d:"ناضج وهادئ",     g:"نسائي"},
+    {src:"q", id:"q:fahad",      ar:"فهد",       d:"عربي هادي",      g:"رجالي"},
+    {src:"q", id:"q:abdullah",   ar:"عبدالله",   d:"عربي فصيح",      g:"رجالي"},
+    {src:"q", id:"q:sultan",     ar:"سلطان",     d:"عربي قوي",       g:"رجالي"},
+    {src:"q", id:"q:lulwa",      ar:"لولوة",     d:"عربي ناعم",      g:"نسائي"},
+    {src:"q", id:"q:noura",      ar:"نورة",      d:"عربي حيوي",      g:"نسائي"},
+    {src:"q", id:"q:aisha",      ar:"عايشة",     d:"عربي دافئ",      g:"نسائي"}
   ];
 
   var $ = function(id){ return document.getElementById(id); };
-  var state = { key:"", voice:"Achird", speed:1, blob:null, url:null, text:"", busy:false };
+  var state = { gkey:"", qkey:"", gmodel:"", voice:"g:Achird", speed:1, blob:null, url:null, text:"", busy:false };
   var audioEl = $("audio");
 
   /* ---------- أرقام عربية ---------- */
@@ -203,7 +215,9 @@
   /* ---------- إعدادات ---------- */
   function loadSettings(){
     try{
-      state.key = localStorage.getItem(LS_KEY) || "";
+      state.gkey = localStorage.getItem(LS_GEM) || "";
+      state.qkey = localStorage.getItem(LS_GROQ) || "";
+      state.gmodel = localStorage.getItem(LS_GMODEL) || "";
       var v = localStorage.getItem(LS_VOICE);
       if(v && VOICES.some(function(x){return x.id===v;})) state.voice = v;
       var s = parseFloat(localStorage.getItem(LS_SPEED));
@@ -220,7 +234,7 @@
       b.className = "voice" + (v.id===state.voice ? " sel":"");
       b.type = "button";
       b.setAttribute("data-voice", v.id);
-      b.innerHTML = '<span class="vn">'+v.ar+'</span><span class="vd">'+v.d+'</span><span class="vg">'+v.g+' · '+v.id+'</span>';
+      b.innerHTML = '<span class="vn">'+v.ar+'</span><span class="vd">'+v.d+'</span><span class="vg">'+v.g+' · '+srcName(v.src)+'</span>';
       b.addEventListener("click", function(){
         state.voice = v.id; saveSetting(LS_VOICE, v.id); renderVoices(); updateVoiceLabel();
       });
@@ -229,7 +243,7 @@
     updateVoiceLabel();
   }
   function voiceObj(id){ return VOICES.filter(function(v){return v.id===id;})[0] || VOICES[0]; }
-  function updateVoiceLabel(){ $("voiceName").textContent = voiceObj(state.voice).ar; }
+  function updateVoiceLabel(){ var v = voiceObj(state.voice); $("voiceName").textContent = v.ar + " · " + srcName(v.src); }
 
   /* ---------- الحالة ---------- */
   var statusTimer = null;
@@ -247,37 +261,24 @@
     if(Array.isArray(body)) return (body[0] && body[0].error) ? body[0].error : {};
     return body.error || {};
   }
-
-  function friendlyError(status, body){
-    var err = errObj(body);
-    var msg = String(err.message || "");
-    var st = String(err.status || "");
-    var reasons = "";
-    if(Array.isArray(err.details)){
-      err.details.forEach(function(d){ if(d && d.reason) reasons += " " + d.reason; });
-    }
-    console.log("[voice-studio] API error", status, st, reasons, msg);
-    if(status===400 && /API key not valid|API_KEY_INVALID/i.test(msg+st+reasons))
-      return "المفتاح مش صح. افتح الإعدادات (⚙) وحط مفتاح Gemini الصحيح.";
-    if(status===400 && /not supported|unsupported|language/i.test(msg))
-      return "الطلب مش مدعوم بالشكل ده. جرب نص أقصر أو من غير رموز غريبة.";
-    if(status===400) return "الطلب اترفض (٤٠٠). جرب نص أقصر أو من غير رموز غريبة.";
-    if(status===401) return "المفتاح مش مقبول. اتأكد منه في الإعدادات.";
-    if(status===403) return "المفتاح مش مسموح له بالخدمة دي. اتأكد إن Gemini API مفعّل على المفتاح.";
-    if(status===404) return "الموديل مش متاح على المفتاح ده دلوقتي.";
-    if(status===429) return "الحصة خلصت أو في طلبات كتير دلوقتي. استنى دقيقة وجرب تاني.";
-    if(status>=500) return "سيرفر جوجل مشغول دلوقتي. جرب تاني بعد شوية.";
-    return "حصل خطأ ومقدرناش نولّد الصوت (كود " + arNum(status||0) + "). جرب تاني.";
+  function srcName(s){ return s==="q" ? "Groq" : "Gemini"; }
+  function shortErr(status, body, src){
+    var e = errObj(body), m = String(e.message||"");
+    console.log("[voice-studio] "+srcName(src)+" error", status, m.slice(0,300));
+    if(/API key not valid|API_KEY_INVALID|invalid_api_key|Invalid API Key/i.test(m)) return "المفتاح مش صح";
+    if(status===401 || status===403) return "المفتاح مرفوض";
+    if(status===429) return "الحصة خلصت";
+    if(status===404) return "الموديل مش متاح";
+    if(status>=500) return "السيرفر مشغول";
+    if(status===400) return "الطلب اترفض";
+    return "خطأ (" + arNum(status||0) + ")";
   }
-
   function b64ToBlob(b64, type){
     var bin = atob(b64), len = bin.length, bytes = new Uint8Array(len);
     for(var i=0;i<len;i++) bytes[i] = bin.charCodeAt(i);
     return new Blob([bytes], {type: type || "audio/wav"});
   }
-
   function pickAudio(json){
-    // المسار الحالي: steps[].content[] من نوع audio وفيه data (base64)
     var best = null;
     if(json && Array.isArray(json.steps)){
       json.steps.forEach(function(s){
@@ -292,45 +293,143 @@
     if(!best && json && json.output_audio && json.output_audio.data) best = json.output_audio;
     return best;
   }
+  function httpErr(status, body){ var e = new Error("http_"+status); e.status=status; e.body=body; return e; }
+  function abortErr(){ var e=new Error("timeout"); e.timeout=true; return e; }
 
-  function requestBody(text, voice, model){
-    return {
-      model: model,
-      input: [{
-        type: "user_input",
-        content: [{ type: "text", text: text }]
-      }],
-      response_format: { type: "audio", mime_type: "audio/wav" },
-      generation_config: { speech_config: [{ voice: voice }] }
-    };
-  }
-
-  function callApi(text, voice, model){
+  /* ---------- Gemini ---------- */
+  function geminiCall(text, voiceName, model){
     var ctrl = new AbortController();
     var timer = setTimeout(function(){ ctrl.abort(); }, 120000);
-    return fetch(API_URL, {
+    var body = {
+      model: model,
+      input: [{ type:"user_input", content:[{ type:"text", text: text }] }],
+      response_format: { type:"audio", mime_type:"audio/wav" },
+      generation_config: { speech_config: [{ voice: voiceName }] }
+    };
+    return fetch(GEMINI_URL, {
       method:"POST",
-      headers:{ "Content-Type":"application/json", "x-goog-api-key": state.key },
-      body: JSON.stringify(requestBody(text, voice, model)),
+      headers:{ "Content-Type":"application/json", "x-goog-api-key": state.gkey },
+      body: JSON.stringify(body),
       signal: ctrl.signal
     }).then(function(res){
       return res.text().then(function(txt){
         clearTimeout(timer);
-        var body = null;
-        try{ body = txt ? JSON.parse(txt) : null; }catch(e){ console.log("[voice-studio] non-json", txt.slice(0,400)); }
-        if(!res.ok){
-          var e = new Error("http_"+res.status); e.status = res.status; e.body = body; throw e;
-        }
-        return body;
+        var j=null; try{ j = txt?JSON.parse(txt):null; }catch(e){}
+        if(!res.ok) throw httpErr(res.status, j);
+        return j;
       });
     }).catch(function(err){
       clearTimeout(timer);
-      if(err && err.name==="AbortError"){ var e2=new Error("timeout"); e2.timeout=true; throw e2; }
+      if(err && err.name==="AbortError") throw abortErr();
       throw err;
     });
   }
+  function geminiRun(text, voiceName){
+    var models = state.gmodel ? [state.gmodel] : GEMINI_MODELS.slice(0);
+    var i = 0;
+    function next(){
+      if(i >= models.length){ var e=new Error("no_model"); e.status=404; return Promise.reject(e); }
+      var m = models[i++];
+      return geminiCall(text, voiceName, m).then(function(json){
+        var aud = pickAudio(json);
+        if(!aud || !aud.data){ var e=new Error("no_audio"); e.status=502; throw e; }
+        if(m !== state.gmodel){ state.gmodel = m; saveSetting(LS_GMODEL, m); }
+        var mime = aud.mime_type || aud.mimeType || "audio/wav";
+        return b64ToBlob(aud.data, mime);
+      }).catch(function(err){
+        if(err && err.status===404 && i < models.length) return next();
+        throw err;
+      });
+    }
+    return next();
+  }
+
+  /* ---------- Groq ---------- */
+  function chunkText(text, max){
+    var out = [], cur = "";
+    text.split(/\n+/).forEach(function(par){
+      par = par.trim(); if(!par) return;
+      var pieces = par.match(/[^.!?؟،؛\n]+[.!?؟،؛]*\s*/g) || [par];
+      pieces.forEach(function(p){
+        p = p.trim(); if(!p) return;
+        while(p.length > max){
+          var cut = p.lastIndexOf(" ", max); if(cut < max*0.5) cut = max;
+          out.push(p.slice(0,cut)); p = p.slice(cut).trim();
+        }
+        if((cur ? cur + " " + p : p).length > max){ if(cur) out.push(cur); cur = p; }
+        else { cur = cur ? cur + " " + p : p; }
+      });
+    });
+    if(cur) out.push(cur);
+    return out;
+  }
+  function groqOne(text, voiceName){
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, 90000);
+    return fetch(GROQ_URL, {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "Authorization":"Bearer " + state.qkey },
+      body: JSON.stringify({ model: GROQ_MODEL, input: text, voice: voiceName, response_format:"wav" }),
+      signal: ctrl.signal
+    }).then(function(res){
+      if(!res.ok){
+        return res.text().then(function(txt){
+          clearTimeout(timer);
+          var j=null; try{ j=JSON.parse(txt); }catch(e){ j={error:{message:txt.slice(0,200)}}; }
+          throw httpErr(res.status, j);
+        });
+      }
+      return res.arrayBuffer().then(function(ab){ clearTimeout(timer); return new Blob([ab], {type:"audio/wav"}); });
+    }).catch(function(err){
+      clearTimeout(timer);
+      if(err && err.name==="AbortError") throw abortErr();
+      throw err;
+    });
+  }
+  function joinWavs(blobs){
+    if(blobs.length===1) return Promise.resolve(blobs[0]);
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return Promise.resolve(blobs[0]);
+    var ctx = new AC();
+    return Promise.all(blobs.map(function(b){
+      return b.arrayBuffer().then(function(ab){ return ctx.decodeAudioData(ab.slice(0)); });
+    })).then(function(bufs){
+      var rate = bufs[0].sampleRate, total = 0;
+      bufs.forEach(function(b){ total += b.length; });
+      var out = ctx.createBuffer(1, total, rate), off = 0;
+      bufs.forEach(function(b){ out.getChannelData(0).set(b.getChannelData(0), off); off += b.length; });
+      return encodeWav(out);
+    }).catch(function(e){ console.log("[voice-studio] join failed", e); return blobs[0]; });
+  }
+  function groqRun(text, voiceName, onProgress){
+    var parts = chunkText(text, GROQ_CHUNK);
+    if(!parts.length) return Promise.reject(new Error("empty"));
+    var out = [], i = 0, retried = 0;
+    function step(){
+      if(i >= parts.length) return joinWavs(out);
+      if(onProgress) onProgress(i+1, parts.length);
+      return groqOne(parts[i], voiceName).then(function(b){
+        out.push(b); i++; retried = 0; return step();
+      }).catch(function(err){
+        if(err && err.status===429 && retried < 2){
+          retried++;
+          return new Promise(function(r){ setTimeout(r, 2500*retried); }).then(step);
+        }
+        throw err;
+      });
+    }
+    return step();
+  }
 
   /* ---------- التوليد ---------- */
+  function voiceBySrc(src){
+    var f = VOICES.filter(function(v){ return v.src===src; });
+    return f.length ? f[0].id : null;
+  }
+  function runSource(src, text, voiceId, onProgress){
+    if(src==="g") return geminiRun(text, voiceId.split(":")[1]);
+    return groqRun(text, voiceId.split(":")[1], onProgress);
+  }
   function generate(){
     if(state.busy) return;
     var text = $("text").value.trim();
@@ -339,45 +438,58 @@
       setStatus("النص طويل (" + arNum(text.length) + " حرف). أقصى حد " + arNum(MAX_CHARS) + " حرف — قسّمه لأكتر من مقطع.", "err");
       return;
     }
-    if(!state.key){
-      setStatus("محتاج مفتاح Gemini الأول. افتح الإعدادات (⚙) وحطه.", "err");
+    var v = voiceObj(state.voice);
+    var primary = v.src, alt = primary==="g" ? "q" : "g";
+    var keyFor = function(s){ return s==="g" ? state.gkey : state.qkey; };
+    if(!keyFor(primary) && !keyFor(alt)){
+      setStatus("محتاج مفتاح واحد على الأقل. افتح الإعدادات (⚙) وحط مفتاح Gemini أو Groq.", "err");
       openSettings(); return;
     }
-
+    if(primary==="q" && text.length > GROQ_MAX_CHARS){
+      setStatus("صوت Groq بياخد ٢٠٠ حرف في الطلب، فالنص ده طويل عليه. اختار صوت من Gemini للنص الطويل، أو قسّم النص.", "err");
+      return;
+    }
     state.busy = true;
     $("speakBtn").disabled = true;
     $("speakBtn").textContent = "بيتولّد…";
-    setStatus("بيتولّد الصوت بصوت " + voiceObj(state.voice).ar + "…", "busy");
-
-    callApi(text, state.voice, MODEL_MAIN).catch(function(err){
-      if(err && err.status === 404){
-        setStatus("بنجرب موديل أسرع…", "busy");
-        return callApi(text, state.voice, MODEL_FALLBACK);
-      }
-      throw err;
-    }).then(function(json){
-      var aud = pickAudio(json);
-      if(!aud || !aud.data){
-        console.log("[voice-studio] no audio", JSON.stringify(json).slice(0,600));
-        throw new Error("no_audio");
-      }
-      var mime = aud.mime_type || aud.mimeType || "audio/wav";
-      var blob = b64ToBlob(aud.data, mime);
-      showResult(blob, text, state.voice, state.speed);
-      setStatus("الصوت جاهز — دوس ▶.", "ok");
-      statusTimer = setTimeout(function(){ setStatus(""); }, 4000);
-      return addHistory(blob, text, state.voice, state.speed);
-    }).catch(function(err){
-      if(err && err.timeout){ setStatus("التوليد خد وقت طويل. جرب نص أقصر أو جرب تاني.", "err"); }
-      else if(err && err.status){ setStatus(friendlyError(err.status, err.body), "err"); }
-      else if(err && err.message==="no_audio"){ setStatus("جوجل رجّعت رد من غير صوت. جرب نص أقصر أو صوت تاني.", "err"); }
-      else if(err && /fetch|network|Failed/i.test(String(err.message))){ setStatus("مفيش اتصال بالإنترنت. اتأكد من الشبكة وجرب تاني.", "err"); }
-      else { setStatus("حصل خطأ غير متوقع. جرب تاني.", "err"); console.log("[voice-studio] error", err); }
-    }).then(function(){
+    var order = keyFor(primary) ? [primary, alt] : [alt, primary];
+    var notices = [];
+    var finish = function(){
       state.busy = false;
       $("speakBtn").disabled = false;
       $("speakBtn").textContent = "اتكلم";
-    });
+    };
+    var tryAt = function(idx){
+      if(idx >= order.length){
+        setStatus((notices.join(" · ") || "التوليد فشل") + ". جرب تاني بعد شوية.", "err");
+        return Promise.resolve(false);
+      }
+      var src = order[idx];
+      if(!keyFor(src)) return tryAt(idx+1);
+      var vid = (src===primary) ? v.id : voiceBySrc(src);
+      if(!vid) return tryAt(idx+1);
+      var nm = voiceObj(vid).ar;
+      if(idx===0) setStatus("بيتولّد الصوت بصوت " + nm + " من " + srcName(src) + "…", "busy");
+      else setStatus("بحوّل على " + srcName(src) + " بصوت " + nm + "…", "busy");
+      return runSource(src, text, vid, function(a,b){
+        if(b>1) setStatus("بيتولّد بصوت " + nm + "… " + arNum(a) + " من " + arNum(b), "busy");
+      }).then(function(blob){
+        showResult(blob, text, vid, state.speed);
+        var note = idx>0 ? "حوّلت على " + srcName(src) + " — " + notices.join(" · ") + ". " : "";
+        setStatus(note + "الصوت جاهز — دوس ▶.", "ok");
+        statusTimer = setTimeout(function(){ setStatus(""); }, 7000);
+        return addHistory(blob, text, vid, state.speed);
+      }).then(function(){
+        return true;
+      }, function(err){
+        if(err && err.timeout) notices.push(srcName(src) + " خد وقت طويل");
+        else if(err && err.status) notices.push(srcName(src) + ": " + shortErr(err.status, err.body, src));
+        else if(err && err.message==="no_audio") notices.push(srcName(src) + ": رد من غير صوت");
+        else { notices.push(srcName(src) + ": مشكلة اتصال"); console.log("[voice-studio] err", err); }
+        return tryAt(idx+1);
+      });
+    };
+    tryAt(0).then(finish, finish);
   }
 
   function showResult(blob, text, voice, speed){
@@ -574,11 +686,13 @@
 
   /* ---------- الإعدادات (UI) ---------- */
   function openSettings(){
-    var k = $("keyInput");
-    k.value = "";
-    k.placeholder = state.key ? "مفتاح محفوظ ✓ — اكتب مفتاح جديد لو عايز تغيّره" : "AIza…";
+    var g = $("gKeyInput"), q = $("qKeyInput");
+    g.value = ""; q.value = "";
+    g.placeholder = state.gkey ? "مفتاح محفوظ ✓ — اكتب جديد لو عايز تغيّره" : "AIza…";
+    q.placeholder = state.qkey ? "مفتاح محفوظ ✓ — اكتب جديد لو عايز تغيّره" : "gsk_…";
+    $("gState").textContent = state.gkey ? "محفوظ ✓" : "مش محفوظ";
+    $("qState").textContent = state.qkey ? "محفوظ ✓" : "مش محفوظ";
     $("settings").classList.remove("hidden");
-    k.focus();
   }
   function closeSettings(){ $("settings").classList.add("hidden"); }
 
@@ -624,24 +738,22 @@
   $("closeSettings").addEventListener("click", closeSettings);
   $("settings").addEventListener("click", function(e){ if(e.target === $("settings")) closeSettings(); });
   $("saveKey").addEventListener("click", function(){
-    var k = $("keyInput");
-    var v = k.value.trim();
-    if(!v){
-      if(state.key){ closeSettings(); setStatus("المفتاح المحفوظ زي ما هو.", "ok"); }
-      else { setStatus("اكتب المفتاح الأول.", "err"); }
-      statusTimer = setTimeout(function(){ setStatus(""); }, 3000);
-      return;
-    }
-    state.key = v; saveSetting(LS_KEY, v);
-    k.value = "";
+    var gv = $("gKeyInput").value.trim(), qv = $("qKeyInput").value.trim();
+    var saved = [];
+    if(gv){ state.gkey = gv; saveSetting(LS_GEM, gv); state.gmodel = ""; try{ localStorage.removeItem(LS_GMODEL); }catch(e){} saved.push("Gemini"); }
+    if(qv){ state.qkey = qv; saveSetting(LS_GROQ, qv); saved.push("Groq"); }
+    $("gKeyInput").value = ""; $("qKeyInput").value = "";
     closeSettings();
-    setStatus("المفتاح اتحفظ على الجهاز.", "ok");
-    statusTimer = setTimeout(function(){ setStatus(""); }, 3000);
+    if(saved.length) setStatus("اتحفظ: " + saved.join(" و ") + ".", "ok");
+    else setStatus(state.gkey || state.qkey ? "المفاتيح المحفوظة زي ما هي." : "اكتب مفتاح واحد على الأقل.", (state.gkey||state.qkey) ? "ok" : "err");
+    statusTimer = setTimeout(function(){ setStatus(""); }, 4000);
   });
   $("delKey").addEventListener("click", function(){
-    state.key = ""; try{ localStorage.removeItem(LS_KEY); }catch(e){}
-    $("keyInput").value = "";
-    setStatus("المفتاح اتمسح من الجهاز.", "ok");
+    state.gkey = ""; state.qkey = ""; state.gmodel = "";
+    try{ localStorage.removeItem(LS_GEM); localStorage.removeItem(LS_GROQ); localStorage.removeItem(LS_GMODEL); }catch(e){}
+    $("gKeyInput").value = ""; $("qKeyInput").value = "";
+    $("gState").textContent = "مش محفوظ"; $("qState").textContent = "مش محفوظ";
+    setStatus("المفاتيح اتمسحت من الجهاز.", "ok");
     statusTimer = setTimeout(function(){ setStatus(""); }, 3000);
   });
 
@@ -652,8 +764,8 @@
   applySpeed(state.speed);
   updateCount();
   loadHistory();
-  if(!state.key){
-    setStatus("محتاج مفتاح Gemini الأول. افتح الإعدادات (⚙) وحطه — بيتخزن على جهازك بس.", "");
+  if(!state.gkey && !state.qkey){
+    setStatus("محتاج مفتاح واحد على الأقل (Gemini أو Groq). افتح الإعدادات (⚙) — بيتخزن على جهازك بس.", "");
   }
 })();
 </script>
