@@ -72,7 +72,14 @@ jobs:
       - name: Write the script to a file
         run: |
           mkdir -p job
-          python -c "import os,pathlib; p=pathlib.Path('job/script.txt'); p.write_text(os.environ['SCRIPT_TEXT'], encoding='utf-8'); print('chars:', len(os.environ['SCRIPT_TEXT']))"
+          # The studio page sends real line breaks. The GitHub form only has one
+          # line, so a literal \n typed there is turned back into a line break.
+          python - <<'PY'
+          import os, pathlib
+          text = os.environ['SCRIPT_TEXT'].replace('\\n', '\n')
+          pathlib.Path('job/script.txt').write_text(text, encoding='utf-8')
+          print('chars:', len(text), 'lines:', len(text.splitlines()))
+          PY
 
       - name: Install ffmpeg (only when the image has none)
         run: |
