@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Turn the studio script into arabic-motion-kit props (with voice and word timings).
+"""Turn the studio script into arabic-motion-kit props (voice, recitation, word timings).
+
+Verse lines are recited by a real reciter, not by the TTS voice: a line marked
+{{surah:ayah}} is taken as is, and a line in ﴿...﴾ is matched against the Quran
+index with quran.detect(), so the way the script is normally written works too.
+Everything else is spoken by the Gemini voice. The word timings are aligned on
+the final joined audio, the same way the python engine does it.
 
 Writes into --out-dir:
     voice.wav     the narration (only when the TTS worked)
@@ -26,10 +32,12 @@ MARK = re.compile(r"\{\{[^}]*\}\}")      # {{13:28}} verse markers: the kit read
 PAUSE = 0.35                             # seconds of silence between script lines
 TAIL = 0.7
 HASHTAGS = ["#شورتس", "#موشن_جرافيك", "#كابتن_عربي"]
+BRACKETS = re.compile(r"^[\s﴿﴾\"\u201c\u201d«»]+|[\s﴿﴾\"\u201c\u201d«»]+$")
 
 
 def clean(script):
-    return re.sub(r"[ \t]+", " ", MARK.sub(" ", script)).strip()
+    """Keep the verse markers: {{surah:ayah}} is how the engine knows to recite."""
+    return "\n".join(re.sub(r"[ \t]+", " ", line).strip() for line in (script or "").split("\n")).strip()
 
 
 def estimate(words, per_second=2.4):
@@ -75,27 +83,17 @@ def captions_from_estimate(words, t0=0.25):
     return caps
 
 
-def speak(lines, out_dir, voice, speed):
-    """Narration for the whole script, one line at a time so it breathes."""
-    from engine import audio, tts
-    work = os.path.join(out_dir, "lines")
-    os.makedirs(work, exist_ok=True)
-    pieces = []
-    for i, line in enumerate(lines):
-        v = tts.synth(line, voice)
-        src = v["path"]
-        if abs(speed - 1.0) >= 0.005:
-            src = audio.respeed(src, speed)
-        dst = os.path.join(work, "line_%03d.wav" % i)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src,
-                        "-ar", "24000", "-ac", "1", dst], check=True)
-        pieces.append(dst)
-    voice_path = os.path.join(out_dir, "voice.wav")
-    if len(pieces) > 1:
-        audio.join(pieces, PAUSE, voice_path)
-    else:
-        shutil.copyfile(pieces[0], voice_path)
-    return voice_path, audio.duration(voice_path)
+def speak(script, lines, out_dir, voice, speed, reciter):
+    """One WAV for the whole script: reciter for verses, the voice for the rest.
+
+    Returns (path, duration, spans, warnings) where spans is one
+    (kind, words, start, end) per script segment.
+    """
+    from engine import audio, quran
+    segs = quran.segments(script)
+    path, warnings, spans = quran.build_audio(script, voice=voice, speed=speed,
+                                              reciter=reciter, log=print, segs=segs)
+    return path, audio.duration(path), spans, warnings
 
 
 def main():
@@ -110,6 +108,7 @@ def main():
     ap.add_argument("--max-words", type=int, default=4)
     ap.add_argument("--max-chars", type=int, default=26)
     ap.add_argument("--bg-image", default=None)
+    ap.add_argument("--reciter", default="husary", choices=["husary", "alafasy"])
     ap.add_argument("--no-audio", action="store_true")
     a = ap.parse_args()
 
@@ -120,18 +119,23 @@ def main():
         raise SystemExit("السكريبت فاضي.")
     words = script.split()
 
-    voice_path, tokens, duration = None, None, None
+    voice_path, tokens, duration, spans, warnings = None, None, None, [], []
     if not a.no_audio:
         try:
-            voice_path, duration = speak(lines, a.out_dir, a.voice, a.speed)
-            print("[kit] voice: %.2fs" % duration, flush=True)
+            voice_path, duration, spans, warnings = speak(script, lines, a.out_dir,
+                                                          a.voice, a.speed, a.reciter)
+            print("[kit] voice: %.2fs, %d segments" % (duration, len(spans)), flush=True)
+            for kind, nwords, t0, t1 in spans:
+                print("[kit]   %-4s %5.2f-%5.2f  %d words" % (kind, t0, t1, nwords), flush=True)
         except Exception as exc:                     # noqa: BLE001 - never lose the render
             print("[kit] voice failed: %s" % exc, flush=True)
             voice_path, duration = None, None
         if voice_path:
             try:
-                from engine import align
-                tokens = align.align(" ".join(lines), voice_path, duration)
+                from engine import align, quran
+                tokens = align.align(quran.plain(script), voice_path, duration)
+                if spans:
+                    tokens = quran.retime(tokens, spans)
                 print("[kit] aligned %d tokens" % len(tokens), flush=True)
             except Exception as exc:                 # noqa: BLE001
                 print("[kit] alignment failed: %s" % exc, flush=True)
@@ -180,6 +184,11 @@ def main():
         "engine": "arabic-motion-kit",
         "audio": bool(voice_path),
         "captions": len(caps),
+        "reciter": a.reciter,
+        "verses": [{"kind": k, "words": nw, "start_s": round(t0, 2), "end_s": round(t1, 2),
+                    "source": ("reciter:" + a.reciter) if k == "ayah" else "tts:" + a.voice}
+                   for k, nw, t0, t1 in spans],
+        "warnings": warnings,
     }
     with open(os.path.join(a.out_dir, "meta.json"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, ensure_ascii=False, indent=1)
