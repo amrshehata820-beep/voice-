@@ -1,0 +1,75 @@
+name: build-apk
+
+on:
+  push:
+    paths:
+      - 'voice-studio-android.zip'
+      - 'android-app/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Prepare project
+        run: |
+          mkdir -p android-app
+          if [ -f voice-studio-android.zip ]; then
+            unzip -o voice-studio-android.zip -d android-app
+            rm -f voice-studio-android.zip
+          fi
+          echo "--- project files ---"
+          find android-app -maxdepth 3 -type f | sort | head -60
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        working-directory: android-app
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK
+        run: |
+          set -e
+          APK=android-app/app/build/outputs/apk/debug/app-debug.apk
+          cp "$APK" voice-studio.apk
+          ls -l voice-studio.apk
+          sha256sum voice-studio.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          "$BT/aapt2" dump badging voice-studio.apk | head -12
+          "$BT/apksigner" verify --print-certs voice-studio.apk
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-studio-apk
+          path: voice-studio.apk
+
+      - name: Commit APK
+        run: |
+          set -e
+          git config user.name "voice-studio-bot"
+          git config user.email "voice-studio-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "build: voice studio apk [skip ci]" || echo "nothing to commit"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
