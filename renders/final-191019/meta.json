@@ -1,0 +1,22 @@
+{
+  "status": "done",
+  "video": "video.mp4",
+  "template": "hikayat_ornament",
+  "palette": "royal",
+  "voice": "Charon",
+  "duration_s": 6.58,
+  "size_mb": 1.35,
+  "render_s": 4.4,
+  "tts_s": 3.5,
+  "align_s": 0.7,
+  "total_s": 116.0,
+  "title": "السلام عليكم",
+  "description": "السلام عليكم، ده اختبار حقيقي للرندر بعد إصلاح المحرك. لو الفيديو طلع سليم يبقى كل حاجة شغالة.",
+  "hashtags": [
+    "#عليكم،",
+    "#ختبار",
+    "#حقيقي",
+    "#shorts"
+  ],
+  "metadata_source": "fallback"
+}
