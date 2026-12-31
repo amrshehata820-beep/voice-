@@ -112,7 +112,7 @@ class HikayatOrnament(TemplateBase):
             is_hook = ch is self.chunks[0] and t < 2.8
             draw_line(img, ch, t, self.g, p, self.W // 2, self.baseline(self.cy),
                       mode="reveal", glow=True, glow_r=16,
-                      lift=6 if is_hook else 0)
+                      lift=6 if is_hook else 0, alt_glyphs=self.g_ayah)
         self._rule(img, t)
         return img
 
@@ -201,8 +201,8 @@ class HikayatPanel(TemplateBase):
               width=340, speed=250)
         ch = chunk_at(self.chunks, t)
         if ch:
-            draw_line(img, ch, t, self.g, p, self.W // 2,
-                      self.baseline(self.cy), mode="reveal", glow=True, glow_r=14)
+            draw_line(img, ch, t, self.g, p, self.W // 2, self.baseline(self.cy),
+                      mode="reveal", glow=True, glow_r=14, alt_glyphs=self.g_ayah)
         d = ImageDraw.Draw(img)
         y = self.cy + 112
         k = clamp(t / max(self.ctx.duration, 0.01))
