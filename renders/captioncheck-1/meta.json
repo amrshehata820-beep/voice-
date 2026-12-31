@@ -1,0 +1,72 @@
+{
+  "status": "done",
+  "video": "video.mp4",
+  "template": "recipe",
+  "palette": "royal",
+  "voice": "Kore",
+  "speed": 0.9,
+  "reciter": "husary",
+  "template_used": "recipe",
+  "design": {
+    "used": true,
+    "recipe": {
+      "scenes": [
+        {
+          "background": "gradient",
+          "motion": "breathe",
+          "transition": "fade",
+          "caption_pos": "center",
+          "caption_size": "m",
+          "rhythm": "calm",
+          "accent": "accent"
+        },
+        {
+          "background": "geometric",
+          "motion": "drift",
+          "transition": "cut",
+          "caption_pos": "lower",
+          "caption_size": "l",
+          "rhythm": "mid",
+          "accent": "accent2"
+        },
+        {
+          "background": "flat",
+          "motion": "push_in",
+          "transition": "wipe",
+          "caption_pos": "upper",
+          "caption_size": "s",
+          "rhythm": "fast",
+          "accent": "text"
+        }
+      ],
+      "source": "groq",
+      "voice": "Aoede",
+      "speed": 0.9,
+      "pause": 0.3,
+      "fixed_fields": 0,
+      "prompt_hint": null,
+      "scene_words": 7
+    },
+    "source": "groq",
+    "fixed_fields": 0,
+    "voice": "Kore",
+    "speed": 0.9,
+    "pause": 0.3
+  },
+  "duration_s": 10.74,
+  "size_mb": 0.58,
+  "render_s": 41.1,
+  "tts_s": 6.8,
+  "align_s": 0.4,
+  "total_s": 190.8,
+  "title": "ليه ربنا قال «مع العسر» مش «بعد العسر»؟",
+  "description": "لما تحس إن الدنيا ضاقت بيك، افتكر إن الفرج مش بيستنى الابتلاء يخلص عشان ييجي، ده ماشي معاه خطوة بخطوة.\nوقفة تأملية بسيطة في معنى آية كريمة هتغير نظرتك لأي ضيقة بتمر بيها وتطمن قلبك.",
+  "hashtags": [
+    "#shorts",
+    "#راحة_نفسية",
+    "#تأملات_قرآنية",
+    "#طمأنينة",
+    "#قصص_وعبر"
+  ],
+  "metadata_source": "gemini"
+}
