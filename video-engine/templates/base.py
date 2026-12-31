@@ -97,5 +97,24 @@ class TemplateBase:
         i = int(t * self.ctx.fps)
         return e[min(max(i, 0), len(e) - 1)]
 
+    def chunk_hold(self, t):
+        """The line on screen now, or the last one held through a pause.
+
+        Without this a caption disappears the moment its words end, and a
+        reflective script full of pauses leaves the frame empty for seconds.
+        """
+        ch = chunk_at(self.chunks, t)
+        if ch:
+            return ch, t
+        prev = None
+        for c in self.chunks:
+            if c["t0"] <= t:
+                prev = c
+            else:
+                break
+        if prev is None:
+            return None, t
+        return prev, min(t, prev["t1"] - 0.001)
+
     def progress(self):
         return clamp(self.ctx_t / max(self.ctx.duration, 0.01))
