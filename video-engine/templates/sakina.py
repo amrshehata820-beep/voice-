@@ -46,6 +46,7 @@ class Sakina(TemplateBase):
         ch, tc = self.chunk_hold(t)
         if ch:
             draw_line(img, ch, tc, self.g, p, self.W // 2, self.baseline(self.cy),
+                      alt_glyphs=self.g_ayah,
                       mode="reveal", glow=True, glow_r=18, fade=0.55, rise=10,
                       dim_unspoken=True, dim_alpha=0.45)
         d = ImageDraw.Draw(img)
