@@ -22,6 +22,7 @@ FONTS = {
     "kufi_black": "NotoKufiArabic-Black.ttf",
     "naskh_reg": "NotoNaskhArabic-Regular.ttf",
     "naskh_bold": "NotoNaskhArabic-Bold.ttf",
+    "amiri_quran": "AmiriQuran-Regular.ttf",
 }
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
