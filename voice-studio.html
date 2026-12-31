@@ -242,12 +242,22 @@
   }
 
   /* ---------- API ---------- */
+  function errObj(body){
+    if(!body) return {};
+    if(Array.isArray(body)) return (body[0] && body[0].error) ? body[0].error : {};
+    return body.error || {};
+  }
+
   function friendlyError(status, body){
-    var err = (body && body.error) || {};
+    var err = errObj(body);
     var msg = String(err.message || "");
     var st = String(err.status || "");
-    console.log("[voice-studio] API error", status, st, msg);
-    if(status===400 && /API key not valid|API_KEY_INVALID/i.test(msg+st))
+    var reasons = "";
+    if(Array.isArray(err.details)){
+      err.details.forEach(function(d){ if(d && d.reason) reasons += " " + d.reason; });
+    }
+    console.log("[voice-studio] API error", status, st, reasons, msg);
+    if(status===400 && /API key not valid|API_KEY_INVALID/i.test(msg+st+reasons))
       return "المفتاح مش صح. افتح الإعدادات (⚙) وحط مفتاح Gemini الصحيح.";
     if(status===400 && /not supported|unsupported|language/i.test(msg))
       return "الطلب مش مدعوم بالشكل ده. جرب نص أقصر أو من غير رموز غريبة.";
