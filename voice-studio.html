@@ -96,6 +96,21 @@
   .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(240,180,41,.3);
     border-top-color:var(--warn);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-inline-end:6px}
   @keyframes sp{to{transform:rotate(360deg)}}
+  .keylist{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px}
+  .keylist li{display:flex;align-items:center;gap:6px;background:var(--card2);border:1px solid var(--line);
+    border-radius:12px;padding:8px 10px;font-size:13px}
+  .keylist li.cur{border-color:var(--accent2)}
+  .keylist .kn{font-weight:700}
+  .keylist .ks{color:var(--dim);font-size:12px;flex:1}
+  .keylist .ks.out{color:var(--warn)}
+  .keylist button{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:9px;
+    min-width:34px;height:34px;font-size:13px;cursor:pointer;font-family:inherit}
+  .keylist .del{color:var(--err)}
+  .addrow{display:flex;gap:8px}
+  .addrow input{flex:1;min-width:0}
+  .addrow .btn{flex-shrink:0}
+  .keyinfo{font-size:12px;color:var(--dim);margin:-4px 0 12px;text-align:center;min-height:0}
+  .keyinfo:empty{display:none}
 </style>
 </head>
 <body>
@@ -131,6 +146,7 @@
 
   <button class="primary" id="speakBtn">اتكلم</button>
   <div class="status" id="status"></div>
+  <div class="keyinfo" id="keyInfo"></div>
 
   <section class="card hidden" id="playerCard">
     <div class="lbl"><span>المقطع الحالي</span><span id="playerMeta" style="font-size:12px"></span></div>
@@ -148,18 +164,25 @@
   </section>
 </main>
 
-<footer>Gemini + Groq · المفاتيح على جهازك بس · لو مصدر خلص رصيده الصفحة بتحوّل للتاني لوحدها</footer>
+<footer>Gemini + Groq · المفاتيح على جهازك بس · لو مفتاح خلص حده الصفحة بتبدّل للي بعده لوحدها</footer>
 
 <div class="sheet hidden" id="settings">
   <div class="panel">
     <h2>الإعدادات</h2>
-    <p>المفاتيح بتتخزن في المتصفح على الجهاز ده بس. كل مصدر له رصيده المجاني المستقل، والصفحة بتحوّل لواحد تاني لما واحد يخلص.</p>
-    <div class="lbl"><span>مفتاح Gemini</span><span id="gState">—</span></div>
-    <input type="password" id="gKeyInput" placeholder="AIza…" autocomplete="off" spellcheck="false">
-    <div class="lbl" style="margin-top:14px"><span>مفتاح Groq</span><span id="qState">—</span></div>
-    <input type="password" id="qKeyInput" placeholder="gsk_…" autocomplete="off" spellcheck="false">
+    <p>المفاتيح بتتخزن في المتصفح على الجهاز ده بس، وما بتتبعتش غير لخدمة الصوت نفسها. تقدر تضيف أكتر من مفتاح لكل مصدر، ولو مفتاح خلص حده الصفحة بتبدّل للي بعده لوحدها وتكمل.</p>
+    <div class="lbl"><span>مفاتيح Gemini</span><span id="gState">—</span></div>
+    <ul class="keylist" id="gKeyList"></ul>
+    <div class="addrow">
+      <input type="password" id="gKeyInput" placeholder="AIza…" autocomplete="off" spellcheck="false">
+      <button class="btn acc" id="addGKey">إضافة مفتاح</button>
+    </div>
+    <div class="lbl" style="margin-top:16px"><span>مفاتيح Groq</span><span id="qState">—</span></div>
+    <ul class="keylist" id="qKeyList"></ul>
+    <div class="addrow">
+      <input type="password" id="qKeyInput" placeholder="gsk_…" autocomplete="off" spellcheck="false">
+      <button class="btn acc" id="addQKey">إضافة مفتاح</button>
+    </div>
     <div class="actions">
-      <button class="btn acc" id="saveKey">حفظ المفاتيح</button>
       <button class="btn" id="closeSettings">قفل</button>
     </div>
     <div class="actions">
@@ -181,6 +204,8 @@
   var MAX_CHARS = 5000;
   var LS_GEM="vs_gemini_key", LS_GROQ="vs_groq_key", LS_VOICE="vs_voice", LS_SPEED="vs_speed";
   var LS_GMODEL="vs_gemini_model";
+  var LS_GKEYS="vs_gemini_keys", LS_QKEYS="vs_groq_keys", LS_GIDX="vs_gemini_idx", LS_QIDX="vs_groq_idx";
+  var LS_EXH="vs_key_exhausted";
   var MAX_HISTORY = 10;
 
   var VOICES = [
@@ -205,7 +230,7 @@
   ];
 
   var $ = function(id){ return document.getElementById(id); };
-  var state = { gkey:"", qkey:"", gmodel:"", voice:"g:Achird", speed:1, blob:null, url:null, text:"", busy:false };
+  var state = { gkeys:[], qkeys:[], gidx:0, qidx:0, exhausted:{g:{},q:{}}, gmodel:"", voice:"g:Achird", speed:1, blob:null, url:null, text:"", busy:false };
   var audioEl = $("audio");
 
   /* ---------- أرقام عربية ---------- */
@@ -213,10 +238,45 @@
   function arSpeed(v){ return arNum(v.toFixed(2).replace(/0$/,"").replace(/\.$/,"")) + "×"; }
 
   /* ---------- إعدادات ---------- */
+  function saveSetting(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function keysOf(src){ return src==="g" ? state.gkeys : state.qkeys; }
+  function idxOf(src){ return src==="g" ? state.gidx : state.qidx; }
+  function setIdx(src,i){
+    if(src==="g"){ state.gidx=i; saveSetting(LS_GIDX,String(i)); }
+    else { state.qidx=i; saveSetting(LS_QIDX,String(i)); }
+  }
+  function saveKeys(src){
+    var ks = keysOf(src);
+    saveSetting(src==="g"?LS_GKEYS:LS_QKEYS, JSON.stringify(ks));
+    /* توافق مع النسخة القديمة: أول مفتاح في المكان القديم */
+    saveSetting(src==="g"?LS_GEM:LS_GROQ, ks[0]||"");
+    if(idxOf(src) >= ks.length) setIdx(src, 0);
+  }
+  function todayStr(){ var d=new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+  function isExhausted(src,i){ return state.exhausted[src][i] === todayStr(); }
+  function markExhausted(src,i){
+    state.exhausted[src][i] = todayStr();
+    saveSetting(LS_EXH, JSON.stringify(state.exhausted));
+    renderKeyInfo(); renderKeyLists();
+  }
   function loadSettings(){
     try{
-      state.gkey = localStorage.getItem(LS_GEM) || "";
-      state.qkey = localStorage.getItem(LS_GROQ) || "";
+      var parseKeys = function(raw, legacy){
+        var arr = [];
+        try{ arr = JSON.parse(raw||"[]"); }catch(e){ arr=[]; }
+        if(!Array.isArray(arr)) arr=[];
+        arr = arr.filter(function(k){ return typeof k==="string" && k.trim(); });
+        if(!arr.length && legacy) arr=[legacy];
+        return arr;
+      };
+      state.gkeys = parseKeys(localStorage.getItem(LS_GKEYS), localStorage.getItem(LS_GEM));
+      state.qkeys = parseKeys(localStorage.getItem(LS_QKEYS), localStorage.getItem(LS_GROQ));
+      state.gidx = Math.min(parseInt(localStorage.getItem(LS_GIDX),10)||0, Math.max(0,state.gkeys.length-1));
+      state.qidx = Math.min(parseInt(localStorage.getItem(LS_QIDX),10)||0, Math.max(0,state.qkeys.length-1));
+      try{
+        var ex = JSON.parse(localStorage.getItem(LS_EXH)||"{}");
+        if(ex && typeof ex==="object") state.exhausted = { g: ex.g||{}, q: ex.q||{} };
+      }catch(e){}
       state.gmodel = localStorage.getItem(LS_GMODEL) || "";
       var v = localStorage.getItem(LS_VOICE);
       if(v && VOICES.some(function(x){return x.id===v;})) state.voice = v;
@@ -224,7 +284,44 @@
       if(s>=0.7 && s<=1.3) state.speed = s;
     }catch(e){}
   }
-  function saveSetting(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  /* ---------- تدوير المفاتيح ---------- */
+  /*ROTATE-CORE*/
+  function rotateAttempt(count, start, attempt, onExhausted){
+    var tried = 0;
+    function step(offset){
+      if(tried >= count){
+        var e = new Error("all_keys_exhausted"); e.status = 429; e.allKeys = true;
+        return Promise.reject(e);
+      }
+      var i = (start + offset) % count;
+      tried++;
+      return attempt(i).catch(function(err){
+        if(err && err.status === 429){
+          if(onExhausted) onExhausted(i);
+          return step(offset + 1);
+        }
+        throw err;
+      });
+    }
+    return step(0);
+  }
+  /*END-ROTATE-CORE*/
+  function withKeys(src, fn){
+    var ks = keysOf(src);
+    if(!ks.length){ var e=new Error("no_key"); e.status=401; return Promise.reject(e); }
+    return rotateAttempt(ks.length, idxOf(src), function(i){
+      setIdx(src, i); renderKeyInfo();
+      return fn(ks[i], i);
+    }, function(i){ markExhausted(src, i); });
+  }
+  function renderKeyInfo(){
+    var el = $("keyInfo"); if(!el) return;
+    var parts = [];
+    if(state.gkeys.length) parts.push("Gemini: مفتاح رقم " + arNum(state.gidx+1) + " من " + arNum(state.gkeys.length));
+    if(state.qkeys.length) parts.push("Groq: مفتاح رقم " + arNum(state.qidx+1) + " من " + arNum(state.qkeys.length));
+    el.textContent = parts.length ? "شغال بـ" + parts.join(" · ") : "";
+  }
 
   /* ---------- الأصوات ---------- */
   function renderVoices(){
@@ -297,7 +394,7 @@
   function abortErr(){ var e=new Error("timeout"); e.timeout=true; return e; }
 
   /* ---------- Gemini ---------- */
-  function geminiCall(text, voiceName, model){
+  function geminiCall(text, voiceName, model, key){
     var ctrl = new AbortController();
     var timer = setTimeout(function(){ ctrl.abort(); }, 120000);
     var body = {
@@ -308,7 +405,7 @@
     };
     return fetch(GEMINI_URL, {
       method:"POST",
-      headers:{ "Content-Type":"application/json", "x-goog-api-key": state.gkey },
+      headers:{ "Content-Type":"application/json", "x-goog-api-key": key },
       body: JSON.stringify(body),
       signal: ctrl.signal
     }).then(function(res){
@@ -325,12 +422,15 @@
     });
   }
   function geminiRun(text, voiceName){
+    return withKeys("g", function(key){ return geminiRunKey(text, voiceName, key); });
+  }
+  function geminiRunKey(text, voiceName, key){
     var models = state.gmodel ? [state.gmodel] : GEMINI_MODELS.slice(0);
     var i = 0;
     function next(){
       if(i >= models.length){ var e=new Error("no_model"); e.status=404; return Promise.reject(e); }
       var m = models[i++];
-      return geminiCall(text, voiceName, m).then(function(json){
+      return geminiCall(text, voiceName, m, key).then(function(json){
         var aud = pickAudio(json);
         if(!aud || !aud.data){ var e=new Error("no_audio"); e.status=502; throw e; }
         if(m !== state.gmodel){ state.gmodel = m; saveSetting(LS_GMODEL, m); }
@@ -363,12 +463,12 @@
     if(cur) out.push(cur);
     return out;
   }
-  function groqOne(text, voiceName){
+  function groqOne(text, voiceName, key){
     var ctrl = new AbortController();
     var timer = setTimeout(function(){ ctrl.abort(); }, 90000);
     return fetch(GROQ_URL, {
       method:"POST",
-      headers:{ "Content-Type":"application/json", "Authorization":"Bearer " + state.qkey },
+      headers:{ "Content-Type":"application/json", "Authorization":"Bearer " + key },
       body: JSON.stringify({ model: GROQ_MODEL, input: text, voice: voiceName, response_format:"wav" }),
       signal: ctrl.signal
     }).then(function(res){
@@ -404,18 +504,12 @@
   function groqRun(text, voiceName, onProgress){
     var parts = chunkText(text, GROQ_CHUNK);
     if(!parts.length) return Promise.reject(new Error("empty"));
-    var out = [], i = 0, retried = 0;
+    var out = [], i = 0;
     function step(){
       if(i >= parts.length) return joinWavs(out);
       if(onProgress) onProgress(i+1, parts.length);
-      return groqOne(parts[i], voiceName).then(function(b){
-        out.push(b); i++; retried = 0; return step();
-      }).catch(function(err){
-        if(err && err.status===429 && retried < 2){
-          retried++;
-          return new Promise(function(r){ setTimeout(r, 2500*retried); }).then(step);
-        }
-        throw err;
+      return withKeys("q", function(key){ return groqOne(parts[i], voiceName, key); }).then(function(b){
+        out.push(b); i++; return step();
       });
     }
     return step();
@@ -440,7 +534,7 @@
     }
     var v = voiceObj(state.voice);
     var primary = v.src, alt = primary==="g" ? "q" : "g";
-    var keyFor = function(s){ return s==="g" ? state.gkey : state.qkey; };
+    var keyFor = function(s){ return keysOf(s).length > 0; };
     if(!keyFor(primary) && !keyFor(alt)){
       setStatus("محتاج مفتاح واحد على الأقل. افتح الإعدادات (⚙) وحط مفتاح Gemini أو Groq.", "err");
       openSettings(); return;
@@ -469,8 +563,8 @@
       var vid = (src===primary) ? v.id : voiceBySrc(src);
       if(!vid) return tryAt(idx+1);
       var nm = voiceObj(vid).ar;
-      if(idx===0) setStatus("بيتولّد الصوت بصوت " + nm + " من " + srcName(src) + "…", "busy");
-      else setStatus("بحوّل على " + srcName(src) + " بصوت " + nm + "…", "busy");
+      if(idx===0) setStatus("بيتولّد الصوت بصوت " + nm + " من " + srcName(src) + " بمفتاح رقم " + arNum(idxOf(src)+1) + "…", "busy");
+      else setStatus("بحوّل على " + srcName(src) + " بصوت " + nm + " بمفتاح رقم " + arNum(idxOf(src)+1) + "…", "busy");
       return runSource(src, text, vid, function(a,b){
         if(b>1) setStatus("بيتولّد بصوت " + nm + "… " + arNum(a) + " من " + arNum(b), "busy");
       }).then(function(blob){
@@ -482,7 +576,8 @@
       }).then(function(){
         return true;
       }, function(err){
-        if(err && err.timeout) notices.push(srcName(src) + " خد وقت طويل");
+        if(err && err.allKeys) notices.push("كل مفاتيح " + srcName(src) + " خلصت حدها النهاردة");
+        else if(err && err.timeout) notices.push(srcName(src) + " خد وقت طويل");
         else if(err && err.status) notices.push(srcName(src) + ": " + shortErr(err.status, err.body, src));
         else if(err && err.message==="no_audio") notices.push(srcName(src) + ": رد من غير صوت");
         else { notices.push(srcName(src) + ": مشكلة اتصال"); console.log("[voice-studio] err", err); }
@@ -685,13 +780,88 @@
   }
 
   /* ---------- الإعدادات (UI) ---------- */
+  function renderKeyList(src){
+    var ul = $(src==="g" ? "gKeyList" : "qKeyList");
+    if(!ul) return;
+    var ks = keysOf(src);
+    ul.innerHTML = "";
+    if(!ks.length){
+      var li0 = document.createElement("li");
+      li0.innerHTML = '<span class="ks">لسه مفيش مفاتيح — ضيف أول مفتاح تحت.</span>';
+      ul.appendChild(li0);
+    }
+    ks.forEach(function(k, i){
+      var li = document.createElement("li");
+      if(i === idxOf(src)) li.className = "cur";
+      var out = isExhausted(src, i);
+      var status = out ? "خلص النهاردة" : "شغال";
+      if(i === idxOf(src)) status += " · الحالي";
+      li.innerHTML = '<span class="kn">مفتاح ' + arNum(i+1) + '</span>' +
+        '<span class="ks' + (out ? " out" : "") + '">' + status + '</span>';
+      var mk = function(label, act, title, cls){
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = label; b.title = title;
+        if(cls) b.className = cls;
+        b.setAttribute("data-src", src); b.setAttribute("data-act", act); b.setAttribute("data-i", String(i));
+        return b;
+      };
+      li.appendChild(mk("↑", "up", "قدّمه في الترتيب"));
+      li.appendChild(mk("↓", "down", "أخّره في الترتيب"));
+      li.appendChild(mk("حذف", "del", "احذف المفتاح ده", "del"));
+      ul.appendChild(li);
+    });
+    $(src==="g" ? "gState" : "qState").textContent =
+      ks.length ? arNum(ks.length) + (ks.length===1 ? " مفتاح" : " مفاتيح") : "مش محفوظ";
+  }
+  function renderKeyLists(){ renderKeyList("g"); renderKeyList("q"); }
+  function addKey(src){
+    var input = $(src==="g" ? "gKeyInput" : "qKeyInput");
+    var v = input.value.trim();
+    if(!v){ setStatus("اكتب المفتاح الأول وبعدين دوس إضافة.", "err"); return; }
+    var ks = keysOf(src);
+    if(ks.indexOf(v) >= 0){ setStatus("المفتاح ده مضاف قبل كده.", "err"); input.value=""; return; }
+    ks.push(v);
+    if(ks.length === 1) setIdx(src, 0);
+    saveKeys(src);
+    input.value = "";
+    renderKeyLists(); renderKeyInfo();
+    setStatus("اتضاف مفتاح " + srcName(src) + " رقم " + arNum(ks.length) + " واتحفظ على جهازك.", "ok");
+    statusTimer = setTimeout(function(){ setStatus(""); }, 4000);
+  }
+  function keyListAction(e){
+    var b = e.target.closest ? e.target.closest("button[data-act]") : null;
+    if(!b) return;
+    var src = b.getAttribute("data-src"), act = b.getAttribute("data-act");
+    var i = parseInt(b.getAttribute("data-i"), 10);
+    var ks = keysOf(src);
+    if(isNaN(i) || i < 0 || i >= ks.length) return;
+    if(act === "del"){
+      ks.splice(i, 1);
+      var ex = {}, old = state.exhausted[src];
+      Object.keys(old).forEach(function(k){
+        var n = parseInt(k, 10);
+        if(n < i) ex[n] = old[k]; else if(n > i) ex[n-1] = old[k];
+      });
+      state.exhausted[src] = ex;
+      saveSetting(LS_EXH, JSON.stringify(state.exhausted));
+      if(idxOf(src) > i) setIdx(src, idxOf(src)-1);
+    } else if(act === "up" && i > 0){
+      var t1 = ks[i-1]; ks[i-1] = ks[i]; ks[i] = t1;
+      var e1 = state.exhausted[src][i-1]; state.exhausted[src][i-1] = state.exhausted[src][i]; state.exhausted[src][i] = e1;
+      if(idxOf(src) === i) setIdx(src, i-1); else if(idxOf(src) === i-1) setIdx(src, i);
+      saveSetting(LS_EXH, JSON.stringify(state.exhausted));
+    } else if(act === "down" && i < ks.length-1){
+      var t2 = ks[i+1]; ks[i+1] = ks[i]; ks[i] = t2;
+      var e2 = state.exhausted[src][i+1]; state.exhausted[src][i+1] = state.exhausted[src][i]; state.exhausted[src][i] = e2;
+      if(idxOf(src) === i) setIdx(src, i+1); else if(idxOf(src) === i+1) setIdx(src, i);
+      saveSetting(LS_EXH, JSON.stringify(state.exhausted));
+    } else return;
+    saveKeys(src);
+    renderKeyLists(); renderKeyInfo();
+  }
   function openSettings(){
-    var g = $("gKeyInput"), q = $("qKeyInput");
-    g.value = ""; q.value = "";
-    g.placeholder = state.gkey ? "مفتاح محفوظ ✓ — اكتب جديد لو عايز تغيّره" : "AIza…";
-    q.placeholder = state.qkey ? "مفتاح محفوظ ✓ — اكتب جديد لو عايز تغيّره" : "gsk_…";
-    $("gState").textContent = state.gkey ? "محفوظ ✓" : "مش محفوظ";
-    $("qState").textContent = state.qkey ? "محفوظ ✓" : "مش محفوظ";
+    $("gKeyInput").value = ""; $("qKeyInput").value = "";
+    renderKeyLists();
     $("settings").classList.remove("hidden");
   }
   function closeSettings(){ $("settings").classList.add("hidden"); }
@@ -737,22 +907,20 @@
   $("openSettings").addEventListener("click", openSettings);
   $("closeSettings").addEventListener("click", closeSettings);
   $("settings").addEventListener("click", function(e){ if(e.target === $("settings")) closeSettings(); });
-  $("saveKey").addEventListener("click", function(){
-    var gv = $("gKeyInput").value.trim(), qv = $("qKeyInput").value.trim();
-    var saved = [];
-    if(gv){ state.gkey = gv; saveSetting(LS_GEM, gv); state.gmodel = ""; try{ localStorage.removeItem(LS_GMODEL); }catch(e){} saved.push("Gemini"); }
-    if(qv){ state.qkey = qv; saveSetting(LS_GROQ, qv); saved.push("Groq"); }
-    $("gKeyInput").value = ""; $("qKeyInput").value = "";
-    closeSettings();
-    if(saved.length) setStatus("اتحفظ: " + saved.join(" و ") + ".", "ok");
-    else setStatus(state.gkey || state.qkey ? "المفاتيح المحفوظة زي ما هي." : "اكتب مفتاح واحد على الأقل.", (state.gkey||state.qkey) ? "ok" : "err");
-    statusTimer = setTimeout(function(){ setStatus(""); }, 4000);
-  });
+  $("addGKey").addEventListener("click", function(){ addKey("g"); });
+  $("addQKey").addEventListener("click", function(){ addKey("q"); });
+  $("gKeyList").addEventListener("click", keyListAction);
+  $("qKeyList").addEventListener("click", keyListAction);
+  $("gKeyInput").addEventListener("keydown", function(e){ if(e.key==="Enter") addKey("g"); });
+  $("qKeyInput").addEventListener("keydown", function(e){ if(e.key==="Enter") addKey("q"); });
   $("delKey").addEventListener("click", function(){
-    state.gkey = ""; state.qkey = ""; state.gmodel = "";
-    try{ localStorage.removeItem(LS_GEM); localStorage.removeItem(LS_GROQ); localStorage.removeItem(LS_GMODEL); }catch(e){}
+    state.gkeys = []; state.qkeys = []; state.gidx = 0; state.qidx = 0;
+    state.exhausted = {g:{},q:{}}; state.gmodel = "";
+    try{
+      [LS_GEM,LS_GROQ,LS_GKEYS,LS_QKEYS,LS_GIDX,LS_QIDX,LS_EXH,LS_GMODEL].forEach(function(k){ localStorage.removeItem(k); });
+    }catch(e){}
     $("gKeyInput").value = ""; $("qKeyInput").value = "";
-    $("gState").textContent = "مش محفوظ"; $("qState").textContent = "مش محفوظ";
+    renderKeyLists(); renderKeyInfo();
     setStatus("المفاتيح اتمسحت من الجهاز.", "ok");
     statusTimer = setTimeout(function(){ setStatus(""); }, 3000);
   });
@@ -764,7 +932,8 @@
   applySpeed(state.speed);
   updateCount();
   loadHistory();
-  if(!state.gkey && !state.qkey){
+  renderKeyInfo();
+  if(!state.gkeys.length && !state.qkeys.length){
     setStatus("محتاج مفتاح واحد على الأقل (Gemini أو Groq). افتح الإعدادات (⚙) — بيتخزن على جهازك بس.", "");
   }
 })();
