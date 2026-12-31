@@ -575,8 +575,8 @@
   /* ---------- الإعدادات (UI) ---------- */
   function openSettings(){
     var k = $("keyInput");
-    k.value = state.key ? "••••••••••••••••" : "";
-    k.dataset.real = state.key ? "1":"";
+    k.value = "";
+    k.placeholder = state.key ? "مفتاح محفوظ ✓ — اكتب مفتاح جديد لو عايز تغيّره" : "AIza…";
     $("settings").classList.remove("hidden");
     k.focus();
   }
@@ -625,16 +625,22 @@
   $("settings").addEventListener("click", function(e){ if(e.target === $("settings")) closeSettings(); });
   $("saveKey").addEventListener("click", function(){
     var k = $("keyInput");
-    var v = (k.dataset.real ? state.key : k.value).trim();
-    if(!v || v.indexOf("•")===0){ setStatus("اكتب المفتاح الأول.", "err"); return; }
+    var v = k.value.trim();
+    if(!v){
+      if(state.key){ closeSettings(); setStatus("المفتاح المحفوظ زي ما هو.", "ok"); }
+      else { setStatus("اكتب المفتاح الأول.", "err"); }
+      statusTimer = setTimeout(function(){ setStatus(""); }, 3000);
+      return;
+    }
     state.key = v; saveSetting(LS_KEY, v);
+    k.value = "";
     closeSettings();
     setStatus("المفتاح اتحفظ على الجهاز.", "ok");
     statusTimer = setTimeout(function(){ setStatus(""); }, 3000);
   });
   $("delKey").addEventListener("click", function(){
     state.key = ""; try{ localStorage.removeItem(LS_KEY); }catch(e){}
-    $("keyInput").value = ""; $("keyInput").dataset.real = "";
+    $("keyInput").value = "";
     setStatus("المفتاح اتمسح من الجهاز.", "ok");
     statusTimer = setTimeout(function(){ setStatus(""); }, 3000);
   });
@@ -647,7 +653,7 @@
   updateCount();
   loadHistory();
   if(!state.key){
-    setStatus("محتاج مفتاح Gemini الأول. افتح الإعدادات (⚙) وحطه — بيتخزن على جهازك بس.", "busy");
+    setStatus("محتاج مفتاح Gemini الأول. افتح الإعدادات (⚙) وحطه — بيتخزن على جهازك بس.", "");
   }
 })();
 </script>
