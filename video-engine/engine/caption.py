@@ -29,8 +29,12 @@ def current_index(chunk, t):
 def draw_line(dst, chunk, t, glyphs, palette, center_x, baseline,
               mode="reveal", glow=True, glow_r=14, alpha=1.0,
               dim_unspoken=False, lift=0.0, dim_alpha=0.34, fade=0.11,
-              rise=16.0):
+              rise=16.0, alt_glyphs=None):
     words = chunk["words"]
+    # A line that is entirely a verse is set in the Quran face, with the
+    # layout measured on that same face so nothing shifts.
+    if alt_glyphs is not None and words and all(w.get("ayah") for w in words):
+        glyphs = alt_glyphs
     placed, total = textutil.layout_rtl(words, glyphs, center_x)
     cur = current_index(chunk, t)
     accent = tuple(palette["accent"])
