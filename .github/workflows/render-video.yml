@@ -21,6 +21,14 @@ on:
         description: 'gemini voice'
         required: true
         default: 'Charon'
+      speed:
+        description: 'speech rate 0.7 - 1.2 (0.85 is calmer than normal)'
+        required: true
+        default: '0.85'
+      reciter:
+        description: 'reciter for verses: husary / alafasy'
+        required: false
+        default: 'husary'
 
 permissions:
   contents: write
@@ -40,6 +48,8 @@ jobs:
       TEMPLATE: ${{ inputs.template }}
       PALETTE: ${{ inputs.palette }}
       VOICE: ${{ inputs.voice }}
+      SPEED: ${{ inputs.speed }}
+      RECITER: ${{ inputs.reciter }}
       SCRIPT_TEXT: ${{ inputs.script }}
     steps:
       - name: Checkout
@@ -67,10 +77,14 @@ jobs:
           git rebase "origin/${GITHUB_REF_NAME}" || git rebase --abort || true
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
-      - name: Install ffmpeg
+      - name: Install ffmpeg (only when the image has none)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version | head -1
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
 
       - name: Install python deps
         run: pip install -q -r video-engine/requirements.txt
@@ -94,6 +108,8 @@ jobs:
             --template "$TEMPLATE" \
             --palette "$PALETTE" \
             --voice "$VOICE" \
+            --speed "${SPEED:-0.85}" \
+            --reciter "${RECITER:-husary}" \
             --out-dir "../renders/$JOB"
 
       - name: Commit the result
