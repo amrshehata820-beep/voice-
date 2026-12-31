@@ -17,7 +17,7 @@ class Encoder:
             "-g", str(fps * 2),
             "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
             "-movflags", "+faststart",
-            "-shortest", out_path,
+            out_path,
         ]
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
                                      stderr=subprocess.PIPE)
