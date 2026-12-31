@@ -1,0 +1,21 @@
+{
+ "status": "done",
+ "video": "video.mp4",
+ "template": "kit_captions",
+ "palette": "royal",
+ "title": "لو حاسس إن الدنيا ضيقة، اسمع الآية دي",
+ "description": "لو حاسس إن الدنيا ضيقة، اسمع الآية دي\n﴿وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ﴾\nفَإِنَّ مَعَ الْعُسْرِ يُسْرًا {{94:5}}\nاطمن، ربنا مش هيسيبك\n\n#شورتس #موشن_جرافيك #كابتن_عربي",
+ "hashtags": [
+  "#شورتس",
+  "#موشن_جرافيك",
+  "#كابتن_عربي"
+ ],
+ "duration_s": 10.53,
+ "metadata_source": "local",
+ "engine": "arabic-motion-kit",
+ "audio": false,
+ "captions": 23,
+ "reciter": "husary",
+ "verses": [],
+ "warnings": []
+}
