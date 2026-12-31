@@ -31,6 +31,8 @@ def main():
     ap.add_argument("--template", required=True)
     ap.add_argument("--palette", default="royal")
     ap.add_argument("--voice", default="Charon")
+    ap.add_argument("--speed", type=float, default=1.0)
+    ap.add_argument("--reciter", default="husary")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--no-llm", action="store_true")
     a = ap.parse_args()
@@ -55,8 +57,8 @@ def main():
             raise ValueError("باليتة غير معروفة: " + a.palette)
 
         print("[render] tts + timings…", flush=True)
-        ctx = build.prepare(script, a.voice)
-        print("[render] voice %.2fs, tokens %d" % (ctx.voice_duration, len(ctx.tokens)),
+        ctx = build.prepare(script, a.voice, speed=a.speed, reciter=a.reciter)
+        print("[render] voice %.2fs (speed %.2f), tokens %d" % (ctx.voice_duration, a.speed, len(ctx.tokens)),
               flush=True)
 
         video = os.path.join(a.out_dir, "video.mp4")
@@ -65,7 +67,8 @@ def main():
 
         style = getattr(templates.REGISTRY[a.template], "STYLE", "story")
         print("[render] metadata…", flush=True)
-        md = metadata.make(script, style, use_llm=not a.no_llm)
+        from engine import quran as _quran
+        md = metadata.make(_quran.plain(script), style, use_llm=not a.no_llm)
 
         out = {
             "status": "done",
@@ -73,6 +76,8 @@ def main():
             "template": a.template,
             "palette": a.palette,
             "voice": a.voice,
+            "speed": a.speed,
+            "reciter": a.reciter,
             "duration_s": info["seconds"],
             "size_mb": info["size_mb"],
             "render_s": info["render_s"],
