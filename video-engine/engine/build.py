@@ -9,7 +9,7 @@ import json
 import os
 import time
 
-from . import align, audio, config, encode, metadata, palettes, textutil, tts
+from . import align, audio, config, encode, metadata, palettes, quran, textutil, tts
 
 
 class Ctx:
@@ -26,17 +26,36 @@ def palette_dict(name):
     return out
 
 
-def prepare(script, voice="Charon", bg_dir=None, hook=None):
+def prepare(script, voice="Charon", bg_dir=None, hook=None, speed=1.0, style=None,
+            reciter="husary"):
     ctx = Ctx()
     ctx.script = script
+    ctx.speed = speed
     t0 = time.time()
-    vo = tts.synth(script, voice)
-    ctx.audio_path = vo["path"]
-    ctx.voice_duration = vo["duration"]
+    if quran.has_verses(script):
+        # A verse is read by a real reciter: build the voice track segment by
+        # segment, slowing only the spoken parts, never the recitation.
+        path, warns, spans = quran.build_audio(script, voice, speed=speed, reciter=reciter)
+        dur = audio.duration(path)
+        ctx.quran_warnings = warns
+        ctx.quran_spans = spans
+        vo = {"path": path, "duration": dur}
+    else:
+        vo = tts.synth(script, voice, style=style)
+    path, dur = vo["path"], vo["duration"]
+    if abs(speed - 1.0) >= 0.005 and not quran.has_verses(script):
+        # Slow the voice before the timings are measured, so the captions
+        # are aligned to the audio that ships, not the fast original.
+        path = audio.respeed(path, speed)
+        dur = audio.duration(path)
+    ctx.audio_path = path
+    ctx.voice_duration = dur
     ctx.t_tts = time.time() - t0
 
     t0 = time.time()
-    ctx.tokens = align.align(script, ctx.audio_path, ctx.voice_duration)
+    ctx.tokens = align.align(quran.plain(script), ctx.audio_path, ctx.voice_duration)
+    if getattr(ctx, "quran_spans", None):
+        ctx.tokens = quran.retime(ctx.tokens, ctx.quran_spans)
     ctx.t_align = time.time() - t0
     ctx.duration = ctx.voice_duration + config.TAIL
     ctx.fps = config.FPS
