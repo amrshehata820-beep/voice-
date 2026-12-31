@@ -371,7 +371,6 @@ var PALETTES = [
 ];
 
 var VOICES = [
-  {id:"auto",    d:"المصمم يختار"},
   {id:"Charon",  d:"عميق وهادي — المُجرَّب"},
   {id:"Kore",    d:"حازم وواضح"},
   {id:"Puck",    d:"حيوي"},
@@ -725,11 +724,7 @@ function finish(rec, meta){
     $("dlMeta").download = "metadata-"+rec.id+".txt";
   }catch(e){}
   var eng = meta.engine === "arabic-motion-kit" ? "قالب الموشن" : "المحرك الحالي";
-  $("resTpl").textContent = eng + " · " + (meta.palette || rec.palette);
-  if(meta.voice_engine && meta.voice_engine !== "gemini"){
-    $("resTpl").textContent += " · الصوت: " + (meta.voice_model || meta.voice_engine) +
-      " مش " + (meta.voice || "اللي اخترته") + " (حصة Gemini خلصت)";
-  }
+  $("resTpl").textContent = eng + " — " + (meta.palette || rec.palette);
   $("openRun").href = "https://github.com/"+OWNER+"/"+REPO+"/actions";
   $("result").classList.remove("hidden");
 
@@ -742,7 +737,7 @@ function finish(rec, meta){
     : "العنوان والوصف والهاشتاجات اتعملوا محلياً من السكريبت.";
 
   var secs = meta.duration_s ? (" · "+arNum(Math.round(meta.duration_s))+" ث") : "";
-  setStatus("ok","جاهز ✅ "+secs, 3);
+  setStatus("ok","جاهز — "+(secs ? secs.replace(" · ","") : ""), 3);
   $("result").scrollIntoView({behavior:"smooth", block:"start"});
 }
 
