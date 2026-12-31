@@ -1,0 +1,6 @@
+{
+  "status": "error",
+  "message": "حصة Gemini خلصت أو اترفض الطلب (429). الصوت اللي بدأ الفيديو (gemini-3.8-flash-tts) مش متاح دلوقتي (HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on t). مش هنغيّر الصوت في نص الفيديو — جرّب تاني بعد شوية.",
+  "template": "modern_ui",
+  "seconds": 17.3
+}
