@@ -36,6 +36,11 @@ class RecipeTemplate(TemplateBase):
         self.scene_words = max(1, int(self.recipe.get("scene_words", 7)))
         self.glyphs = {k: textutil.Glyphs(self.FONT, max(48, int(self.CAPTION_SIZE * v)))
                        for k, v in SIZES.items()}
+        # lines are measured at the largest size a scene can ask for, so a
+        # wide line never spills over its neighbour
+        self.chunks = textutil.build_chunks(
+            self.ctx.tokens, self.glyphs["l"], int(self.W * self.MAX_W_RATIO),
+            self.MAX_WORDS, self.PAUSE)
         # scene -> time range from the words it holds
         toks = self.ctx.tokens
         self.scenes = []
@@ -179,6 +184,6 @@ class RecipeTemplate(TemplateBase):
             rise = {"calm": 8, "mid": 14, "fast": 22}.get(rhythm, 14)
             draw_line(img, ch, t, g, p, W // 2, self.baseline(cy, g),
                       mode="reveal", glow=True, glow_r=16, fade=fade, rise=rise,
-                      dim_unspoken=True, dim_alpha=0.42,
+                      dim_unspoken=False,
                       alt_glyphs=getattr(self, "g_ayah", None))
         return img
