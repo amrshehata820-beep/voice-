@@ -1,0 +1,6 @@
+{
+  "status": "error",
+  "message": "ffmpeg stopped while encoding (exit None): [Errno 32] Broken pipe",
+  "template": "hikayat_ornament",
+  "seconds": 7.7
+}
