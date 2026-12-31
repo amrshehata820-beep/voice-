@@ -32,10 +32,13 @@ def prepare(script, voice="Charon", bg_dir=None, hook=None, speed=1.0, style=Non
     ctx.script = script
     ctx.speed = speed
     t0 = time.time()
-    if quran.has_verses(script):
+    segs = quran.segments(script)
+    has_v = any(k == "ayah" for k, _t, _r in segs)
+    if has_v:
         # A verse is read by a real reciter: build the voice track segment by
         # segment, slowing only the spoken parts, never the recitation.
-        path, warns, spans = quran.build_audio(script, voice, speed=speed, reciter=reciter)
+        path, warns, spans = quran.build_audio(script, voice, speed=speed,
+                                               reciter=reciter, segs=segs)
         dur = audio.duration(path)
         ctx.quran_warnings = warns
         ctx.quran_spans = spans
@@ -43,7 +46,7 @@ def prepare(script, voice="Charon", bg_dir=None, hook=None, speed=1.0, style=Non
     else:
         vo = tts.synth(script, voice, style=style)
     path, dur = vo["path"], vo["duration"]
-    if abs(speed - 1.0) >= 0.005 and not quran.has_verses(script):
+    if abs(speed - 1.0) >= 0.005 and not has_v:
         # Slow the voice before the timings are measured, so the captions
         # are aligned to the audio that ships, not the fast original.
         path = audio.respeed(path, speed)

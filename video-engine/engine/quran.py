@@ -4,6 +4,8 @@ A line that carries a marker is read by a real reciter from everyayah.com
 instead of the TTS voice; the rest of the script is spoken as usual and the
 two are joined into one voice track. The recitation is never time-stretched.
 """
+import difflib
+import json
 import os
 import re
 import subprocess
@@ -22,7 +24,9 @@ GAP = 0.35  # silence between segments, seconds
 
 
 def has_verses(script):
-    return bool(MARK.search(script or ""))
+    if MARK.search(script or ""):
+        return True
+    return any(k == "ayah" for k, _t, _r in segments(script))
 
 
 def plain(script):
@@ -41,7 +45,12 @@ def segments(script):
             if text:
                 out.append(("ayah", text, (surah, ayah)))
         elif line.strip():
-            out.append(("tts", line.strip(), None))
+            text = line.strip()
+            det = detect(text)
+            if det:
+                out.append(("ayah", text, (det[0], det[1])))
+            else:
+                out.append(("tts", text, None))
     return out
 
 
@@ -73,12 +82,13 @@ def _to_wav(src, dst):
     return dst
 
 
-def build_audio(script, voice="Charon", speed=1.0, reciter="husary", log=print):
+def build_audio(script, voice="Charon", speed=1.0, reciter="husary", log=print,
+                segs=None):
     """One WAV: spoken lines at `speed`, verses as the reciter recorded them."""
     work = os.path.join(config.CACHE_DIR, "quran_join")
     os.makedirs(work, exist_ok=True)
     pieces, warnings = [], []
-    segs = segments(script)
+    segs = segs if segs is not None else segments(script)
     for i, (kind, text, ref) in enumerate(segs):
         dst = os.path.join(work, "seg_%02d.wav" % i)
         if kind == "ayah":
@@ -143,3 +153,62 @@ def retime(tokens, spans):
             w["start"], w["end"] = round(cur, 3), round(cur + d, 3)
             cur += d
     return tokens
+
+
+# --- automatic verse detection -------------------------------------------
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "quran_data.json")
+_DROP = "\u0610\u0611\u0612\u0613\u0614\u0615\u0616\u0617\u0618\u0619\u061a" \
+        "\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0653\u0654\u0655" \
+        "\u0656\u0657\u0658\u0659\u065a\u065b\u065c\u065d\u065e\u065f" \
+        "\u0670\u06d6\u06d7\u06d8\u06d9\u06da\u06db\u06dc\u06dd\u06de" \
+        "\u06df\u06e0\u06e1\u06e2\u06e3\u06e4\u06e5\u06e6\u06e7\u06e8" \
+        "\u06e9\u06ea\u06eb\u06ec\u06ed\u0640\u06de\u06e9"
+_MAP = {"\u0671": "\u0627", "\u0623": "\u0627", "\u0625": "\u0627",
+        "\u0622": "\u0627", "\u0649": "\u064a", "\u0629": "\u0647",
+        "\u0624": "\u0648", "\u0626": "\u064a", "\u0621": "", "\u0621": ""}
+_STRIP = re.compile(r"[^\w\u0600-\u06ff ]+", re.UNICODE)
+
+_INDEX = None
+
+
+def normalize(text):
+    """Letters only: no tashkeel, no pause marks, one spelling per letter."""
+    t = "".join(ch for ch in (text or "") if ch not in _DROP)
+    t = "".join(_MAP.get(ch, ch) for ch in t)
+    t = t.replace("\u0621", "")
+    t = _STRIP.sub(" ", t)
+    return " ".join(t.split())
+
+
+def _index():
+    global _INDEX
+    if _INDEX is None:
+        with open(DATA, encoding="utf-8") as f:
+            rows = json.load(f)
+        _INDEX = [(r[0], r[1], normalize(r[2])) for r in rows]
+    return _INDEX
+
+
+def detect(line, threshold=0.82):
+    """(surah, ayah, score) for a line that quotes the Quran, else None.
+
+    Handles a full verse and a fragment of one: an exact run of words inside
+    an ayah counts as a hit, so "ألا بذكر الله تطمئن القلوب" is found inside
+    13:28 even though the ayah is longer.
+    """
+    words = normalize(line).split()
+    if len(words) < 3:
+        return None
+    needle = " " + " ".join(words) + " "
+    best, best_ref = 0.0, None
+    index = _index()
+    for surah, ayah, norm in index:
+        if needle in " " + norm + " ":
+            return (surah, ayah, 1.0)
+    for surah, ayah, norm in index:
+        r = difflib.SequenceMatcher(None, " ".join(words), norm).ratio()
+        if r > best:
+            best, best_ref = r, (surah, ayah)
+    if best >= threshold:
+        return (best_ref[0], best_ref[1], round(best, 3))
+    return None
