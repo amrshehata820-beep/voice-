@@ -7,6 +7,7 @@ Usage:
 import argparse
 import json
 import os
+import subprocess
 import time
 
 from . import align, audio, config, encode, metadata, palettes, quran, textutil, tts
@@ -27,7 +28,7 @@ def palette_dict(name):
 
 
 def prepare(script, voice="Charon", bg_dir=None, hook=None, speed=1.0, style=None,
-            reciter="husary"):
+            reciter="husary", pause=0.0):
     ctx = Ctx()
     ctx.script = script
     ctx.speed = speed
@@ -44,7 +45,26 @@ def prepare(script, voice="Charon", bg_dir=None, hook=None, speed=1.0, style=Non
         ctx.quran_spans = spans
         vo = {"path": path, "duration": dur}
     else:
-        vo = tts.synth(script, voice, style=style)
+        lines = [l.strip() for l in (script or "").split("\n") if l.strip()]
+        if pause > 0 and len(lines) > 1:
+            # Speak line by line so the edit can breathe between sentences.
+            pieces = []
+            work = os.path.join(config.CACHE_DIR, "lines")
+            os.makedirs(work, exist_ok=True)
+            for i, line in enumerate(lines):
+                v = tts.synth(line, voice, style=style)
+                src = v["path"]
+                if abs(speed - 1.0) >= 0.005:
+                    src = audio.respeed(src, speed)
+                dst = os.path.join(work, "line_%03d.wav" % i)
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src,
+                                "-ar", "24000", "-ac", "1", dst], check=True)
+                pieces.append(dst)
+            joined = os.path.join(work, "voice.wav")
+            audio.join(pieces, pause, joined)
+            vo = {"path": joined, "duration": audio.duration(joined)}
+        else:
+            vo = tts.synth(script, voice, style=style)
     path, dur = vo["path"], vo["duration"]
     if abs(speed - 1.0) >= 0.005 and not has_v:
         # Slow the voice before the timings are measured, so the captions
@@ -60,7 +80,10 @@ def prepare(script, voice="Charon", bg_dir=None, hook=None, speed=1.0, style=Non
     if getattr(ctx, "quran_spans", None):
         ctx.tokens = quran.retime(ctx.tokens, ctx.quran_spans)
     ctx.t_align = time.time() - t0
-    ctx.duration = ctx.voice_duration + config.TAIL
+    # fill the tail so the voice and the picture end on the same frame
+    audio.pad(ctx.audio_path, config.TAIL)
+    ctx.voice_duration = audio.duration(ctx.audio_path)
+    ctx.duration = ctx.voice_duration
     ctx.fps = config.FPS
     ctx.envelope = audio.envelope(ctx.audio_path, ctx.fps)
     ctx.title = None
