@@ -120,36 +120,55 @@ def build_audio(script, voice="Charon", speed=1.0, reciter="husary", log=print,
     """One WAV: spoken lines at `speed`, verses as the reciter recorded them."""
     work = os.path.join(config.CACHE_DIR, "quran_join")
     os.makedirs(work, exist_ok=True)
-    pieces, warnings = [], []
+    pieces, pmeta, warnings = [], [], []
     segs = segs if segs is not None else segments(script)
-    for i, (kind, text, ref) in enumerate(segs):
+
+    def speak(text):
+        """One TTS call, at the requested speed."""
+        vo = tts.synth(text, voice)
+        src = vo["path"]
+        if abs(speed - 1.0) >= 0.005:
+            src = audio.respeed(src, speed)
+        return src
+
+    # Consecutive spoken lines go to the TTS in ONE call: a call is a fresh
+    # performance, and a fresh performance is a different person. The verse
+    # still comes from the reciter, so the script splits into at most two
+    # calls - before it and after it - never one per line.
+    i = 0
+    while i < len(segs):
+        kind, text, ref = segs[i]
+        if kind == "tts":
+            j = i
+            while j + 1 < len(segs) and segs[j + 1][0] == "tts":
+                j += 1
+            block = "\n".join(t for _k, t, _r in segs[i:j + 1])
+            dst = os.path.join(work, "seg_%02d.wav" % i)
+            _to_wav(speak(block), dst)
+            pieces.append(dst)
+            pmeta.append(("tts", sum(len(t.split()) for _k, t, _r in segs[i:j + 1])))
+            i = j + 1
+            continue
         dst = os.path.join(work, "seg_%02d.wav" % i)
-        if kind == "ayah":
-            mp3 = fetch(ref[0], ref[1], reciter, log=log)
-            if mp3:
-                full = os.path.join(work, "full_%02d.wav" % i)
-                _to_wav(mp3, full)
-                i0, i1 = ref[2], ref[3]
-                total = len(_raw(ref[0], ref[1]).split())
-                if i0 is None or i1 is None or (i0 == 0 and i1 >= total):
-                    os.replace(full, dst)
-                elif not _trim(full, ref[0], ref[1], i0, i1, dst, log=log):
-                    warnings.append("آية %d:%d اتقريت بالـTTS (المحاذاة فشلت)" % (ref[0], ref[1]))
-                    log("[quran] تحذير: %s" % warnings[-1])
-                    vo = tts.synth(text, voice)
-                    _to_wav(vo["path"], dst)
-            else:
-                warnings.append("آية %d:%d اتقريت بالـTTS" % ref)
+        mp3 = fetch(ref[0], ref[1], reciter, log=log)
+        if mp3:
+            full = os.path.join(work, "full_%02d.wav" % i)
+            _to_wav(mp3, full)
+            i0, i1 = ref[2], ref[3]
+            total = len(_raw(ref[0], ref[1]).split())
+            if i0 is None or i1 is None or (i0 == 0 and i1 >= total):
+                os.replace(full, dst)
+            elif not _trim(full, ref[0], ref[1], i0, i1, dst, log=log):
+                warnings.append("آية %d:%d اتقريت بالـTTS (المحاذاة فشلت)" % (ref[0], ref[1]))
                 log("[quran] تحذير: %s" % warnings[-1])
-                vo = tts.synth(text, voice)
-                _to_wav(vo["path"], dst)
+                _to_wav(speak(text), dst)
         else:
-            vo = tts.synth(text, voice)
-            src = vo["path"]
-            if abs(speed - 1.0) >= 0.005:
-                src = audio.respeed(src, speed)
-            _to_wav(src, dst)
+            warnings.append("آية %d:%d اتقريت بالـTTS" % ref)
+            log("[quran] تحذير: %s" % warnings[-1])
+            _to_wav(speak(text), dst)
         pieces.append(dst)
+        pmeta.append(("ayah", len(text.split())))
+        i += 1
 
     out = os.path.join(work, "voice.wav")
     gap_s = GAP if pause is None else max(0.0, float(pause))
@@ -165,8 +184,8 @@ def build_audio(script, voice="Charon", speed=1.0, reciter="husary", log=print,
                 n = r.getnframes()
                 w.writeframes(r.readframes(n))
             d = n / 24000.0
-            kind, text, ref = segs[i]
-            spans.append((kind, len(text.split()), clock, clock + d))
+            kind, nwords = pmeta[i]
+            spans.append((kind, nwords, clock, clock + d))
             clock += d
             if i + 1 < len(pieces):
                 w.writeframes(gap)

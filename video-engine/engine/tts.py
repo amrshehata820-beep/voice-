@@ -142,38 +142,62 @@ class QuotaExhausted(RuntimeError):
     """This model's quota is gone; the next model may still work."""
 
 
-_GEMINI_DOWN = [None]  # sticky: after a 429 the rest of the run uses Groq
+# One speaker per video. The first successful call pins the engine and the
+# model; a quota error later in the script raises instead of silently handing
+# the rest of the lines to another voice. Switching voices mid-video is the
+# one thing a listener always hears.
+_PIN = {"engine": None, "model": None}
+
+
+def reset_pin():
+    """Forget the pinned speaker (a new video starts a new pick)."""
+    _PIN["engine"] = None
+    _PIN["model"] = None
+
+
+def pinned():
+    return dict(_PIN)
 
 
 def synth(text, voice="Charon", model=None, style=None):
-    """Synthesise text to a cached WAV, falling back across TTS models.
+    """Synthesise text to a cached WAV, always with the same speaker.
 
-    Returns dict(path, duration, mime). Raises RuntimeError when every
-    model is out of quota or failing.
+    Returns dict(path, duration, mime). Raises RuntimeError when the pinned
+    speaker is unavailable - never a different voice than the one that
+    already spoke.
     """
-    last = None
-    if _GEMINI_DOWN[0]:
-        # the quota is gone for this run: don't spend a request per line
-        print("[tts] Gemini still out of quota - using Groq", flush=True)
+    if _PIN["engine"] == "groq":
         try:
             return synth_groq(text, log=print)
         except Exception as exc:  # noqa: BLE001
             raise RuntimeError("Groq TTS failed: %s" % exc)
+
+    if _PIN["engine"] == "gemini":
+        try:
+            return _synth_one(text, voice, _PIN["model"], style)
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(
+                "الصوت اللي بدأ الفيديو (%s) مش متاح دلوقتي (%s). مش هنغيّر "
+                "الصوت في نص الفيديو — جرّب تاني بعد شوية."
+                % (_PIN["model"], str(exc)[:160]))
+
+    # first call of this run: pick one engine and keep it for the whole script
+    last = None
     for m in ([model] if model else MODELS):
         try:
-            return _synth_one(text, voice, m, style)
-        except QuotaExhausted as exc:
+            out = _synth_one(text, voice, m, style)
+            _PIN.update(engine="gemini", model=m)
+            return out
+        except Exception as exc:  # noqa: BLE001 - try the next model, then Groq
             last = exc
-            _GEMINI_DOWN[0] = str(exc)[:120]
-            continue
-        except Exception as exc:  # noqa: BLE001 - any Gemini failure falls back
-            last = exc
-            break
-    print("[tts] Gemini TTS unavailable (%s) - falling back to Groq" % last, flush=True)
+    print("[tts] Gemini unavailable (%s) - the whole script goes to Groq"
+          % str(last)[:120], flush=True)
     try:
-        return synth_groq(text, log=print)
+        out = synth_groq(text, log=print)
+        _PIN.update(engine="groq", model=GROQ_MODEL)
+        return out
     except Exception as exc:  # noqa: BLE001
-        raise RuntimeError("كل موديلات الصوت رجّعت 429 (حصة خلصت): %s | Groq: %s"
+        raise RuntimeError("كل موديلات الصوت فشلت: %s | Groq: %s"
                            % (last, exc))
 
 

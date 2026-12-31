@@ -45,26 +45,12 @@ def prepare(script, voice="Charon", bg_dir=None, hook=None, speed=1.0, style=Non
         ctx.quran_spans = spans
         vo = {"path": path, "duration": dur}
     else:
-        lines = [l.strip() for l in (script or "").split("\n") if l.strip()]
-        if pause > 0 and len(lines) > 1:
-            # Speak line by line so the edit can breathe between sentences.
-            pieces = []
-            work = os.path.join(config.CACHE_DIR, "lines")
-            os.makedirs(work, exist_ok=True)
-            for i, line in enumerate(lines):
-                v = tts.synth(line, voice, style=style)
-                src = v["path"]
-                if abs(speed - 1.0) >= 0.005:
-                    src = audio.respeed(src, speed)
-                dst = os.path.join(work, "line_%03d.wav" % i)
-                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src,
-                                "-ar", "24000", "-ac", "1", dst], check=True)
-                pieces.append(dst)
-            joined = os.path.join(work, "voice.wav")
-            audio.join(pieces, pause, joined)
-            vo = {"path": joined, "duration": audio.duration(joined)}
-        else:
-            vo = tts.synth(script, voice, style=style)
+        # One call for the whole script. The TTS voice holds a single persona
+        # from the first word to the last; speaking line by line hands every
+        # line to a separate call, and a separate call can come back as a
+        # different person. The line breaks stay in the text, so the reader
+        # still breathes between sentences.
+        vo = tts.synth(script.strip(), voice, style=style)
     path, dur = vo["path"], vo["duration"]
     if abs(speed - 1.0) >= 0.005 and not has_v:
         # Slow the voice before the timings are measured, so the captions
@@ -80,6 +66,32 @@ def prepare(script, voice="Charon", bg_dir=None, hook=None, speed=1.0, style=Non
     if getattr(ctx, "quran_spans", None):
         ctx.tokens = quran.retime(ctx.tokens, ctx.quran_spans)
     ctx.t_align = time.time() - t0
+    # remember which source line each word came from: a caption line must not
+    # run two sentences together, and a verse must keep its own line
+    _i = 0
+    for _ln, _line in enumerate(script.strip().split("\n")):
+        _n = len(quran.plain(_line).split())
+        for _k in range(_i, min(_i + _n, len(ctx.tokens))):
+            ctx.tokens[_k]["line"] = _ln
+        _i += _n
+    # put a breath back between the written lines: the one call reads them in
+    # one flow, so the pause is inserted where the reader left the line
+    if pause > 0 and len(ctx.tokens) > 1:
+        gaps = []
+        for a, b in zip(ctx.tokens, ctx.tokens[1:]):
+            la, lb = a.get("line"), b.get("line")
+            if la is None or lb is None or la == lb:
+                continue
+            need = pause - (b["start"] - a["end"])
+            if need > 0.02:
+                gaps.append((a["end"], need))
+        if gaps:
+            ctx.audio_path = audio.insert_gaps(ctx.audio_path, gaps)
+            for t, d in sorted(gaps):
+                for tok in ctx.tokens:
+                    if tok["start"] >= t - 1e-6:
+                        tok["start"] = round(tok["start"] + d, 3)
+                        tok["end"] = round(tok["end"] + d, 3)
     # fill the tail so the voice and the picture end on the same frame
     audio.pad(ctx.audio_path, config.TAIL)
     ctx.voice_duration = audio.duration(ctx.audio_path)

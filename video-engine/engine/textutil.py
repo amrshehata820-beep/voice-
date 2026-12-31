@@ -137,7 +137,12 @@ def build_chunks(tokens, glyphs, max_w, max_words=4, pause=0.35, hold=0.28):
         # a verse word is set in the Quran face: it never shares a line with
         # ordinary words, so the two never share a baseline or collide.
         mixed = bool(tok.get("ayah")) != bool(cur[-1].get("ayah"))
-        if mixed or gap > pause or len(cur) >= max_words or w > max_w:
+        # a new source line always starts a new caption line, even when the
+        # voice barely pauses: the writer's line is the caption line
+        newline = (tok.get("line") is not None
+                   and cur[-1].get("line") is not None
+                   and tok["line"] != cur[-1]["line"])
+        if mixed or newline or gap > pause or len(cur) >= max_words or w > max_w:
             chunks.append(cur)
             cur = [tok]
         else:

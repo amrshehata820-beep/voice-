@@ -88,3 +88,31 @@ def join(pieces, gap, out_path, rate=24000):
             if i + 1 < len(pieces) and gap > 0:
                 w.writeframes(sil)
     return out_path
+
+def insert_gaps(path, gaps, rate=24000):
+    """Insert silence at the given times, so each written line gets a breath.
+
+    One TTS call reads the whole script in one flow, which is what keeps the
+    voice the same person; the pause between sentences is then put back here,
+    at the exact moment the reader left the line.
+    """
+    gaps = [(t, d) for t, d in gaps if d > 0.02]
+    if not gaps:
+        return path
+    with wave.open(path) as r:
+        params = r.getparams()
+        sr = r.getframerate()
+        a = np.frombuffer(r.readframes(r.getnframes()), dtype=np.int16)
+    out, last = [], 0
+    for t, d in sorted(gaps):
+        i = max(0, min(len(a), int(t * sr)))
+        out.append(a[last:i])
+        out.append(np.zeros(int(d * sr), dtype=np.int16))
+        last = i
+    out.append(a[last:])
+    root, ext = os.path.splitext(path)
+    new_path = "%s_gaps%s" % (root, ext or ".wav")
+    with wave.open(new_path, "wb") as w:
+        w.setparams(params)
+        w.writeframes(np.concatenate(out).tobytes())
+    return new_path
