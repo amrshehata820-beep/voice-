@@ -33,6 +33,8 @@ def main():
     ap.add_argument("--voice", default="Charon")
     ap.add_argument("--speed", type=float, default=1.0)
     ap.add_argument("--reciter", default="husary")
+    ap.add_argument("--design", default="auto", choices=["auto", "off"])
+    ap.add_argument("--design-hint", default=None)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--no-llm", action="store_true")
     a = ap.parse_args()
@@ -56,14 +58,44 @@ def main():
         if a.palette not in ("royal", "mono", "clean"):
             raise ValueError("باليتة غير معروفة: " + a.palette)
 
+        tpl_name, design_info = a.template, {"used": False}
+        voice, speed, pause = a.voice, a.speed, 0.0
+        if a.design == "auto":
+            from engine import designer
+            words = len([w for w in script.split() if w.strip()])
+            scenes = max(1, (words + designer.SCENE_WORDS - 1) // designer.SCENE_WORDS)
+            style = getattr(templates.REGISTRY[a.template], "STYLE", "story")
+            recipe, dinfo = designer.make(script, scenes, style=style,
+                                          hint=a.design_hint)
+            if recipe:
+                recipe["scene_words"] = designer.SCENE_WORDS
+                ctx_recipe = recipe
+                tpl_name = "recipe"
+                design_info = {"used": True, "recipe": recipe,
+                               "source": dinfo["source"],
+                               "fixed_fields": dinfo["fixed"]}
+                # the recipe picks the voice and pace, unless the request pinned them
+                if recipe.get("voice") and a.voice in ("Charon", "", None):
+                    voice = recipe["voice"]
+                if recipe.get("speed") and abs(a.speed - 0.85) < 0.001:
+                    speed = recipe["speed"]
+                if recipe.get("pause"):
+                    pause = recipe["pause"]
+                design_info["voice"] = voice
+                design_info["speed"] = speed
+                design_info["pause"] = pause
+            else:
+                design_info = {"used": False, "source": None}
         print("[render] tts + timings…", flush=True)
-        ctx = build.prepare(script, a.voice, speed=a.speed, reciter=a.reciter)
-        print("[render] voice %.2fs (speed %.2f), tokens %d" % (ctx.voice_duration, a.speed, len(ctx.tokens)),
+        ctx = build.prepare(script, voice, speed=speed, reciter=a.reciter, pause=pause)
+        print("[render] voice %.2fs (speed %.2f), tokens %d" % (ctx.voice_duration, speed, len(ctx.tokens)),
               flush=True)
 
         video = os.path.join(a.out_dir, "video.mp4")
+        if design_info.get("used"):
+            ctx.recipe = design_info["recipe"]
         print("[render] frames…", flush=True)
-        info = build.render(ctx, a.template, a.palette, video, verbose=True)
+        info = build.render(ctx, tpl_name, a.palette, video, verbose=True)
 
         style = getattr(templates.REGISTRY[a.template], "STYLE", "story")
         print("[render] metadata…", flush=True)
@@ -76,8 +108,10 @@ def main():
             "template": a.template,
             "palette": a.palette,
             "voice": a.voice,
-            "speed": a.speed,
+            "speed": speed,
             "reciter": a.reciter,
+            "template_used": tpl_name,
+            "design": design_info,
             "duration_s": info["seconds"],
             "size_mb": info["size_mb"],
             "render_s": info["render_s"],
