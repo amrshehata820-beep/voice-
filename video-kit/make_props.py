@@ -124,6 +124,11 @@ def main():
         try:
             voice_path, duration, spans, warnings = speak(script, lines, a.out_dir,
                                                           a.voice, a.speed, a.reciter)
+            # the engine writes into its cache; the workflow copies <out>/voice.wav
+            # into the kit's public folder, so keep a copy beside the props
+            local = os.path.join(a.out_dir, "voice.wav")
+            shutil.copyfile(voice_path, local)
+            voice_path = local
             print("[kit] voice: %.2fs, %d segments" % (duration, len(spans)), flush=True)
             for kind, nwords, t0, t1 in spans:
                 print("[kit]   %-4s %5.2f-%5.2f  %d words" % (kind, t0, t1, nwords), flush=True)
