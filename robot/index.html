@@ -8,7 +8,8 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#14171f;color:#eef;font-family:system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column;align-items:center;padding:16px;gap:12px}
-header{width:100%;display:flex;justify-content:space-between}
+header{width:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between}
+select{font:inherit;border:0;border-radius:99px;padding:8px 12px;background:#262b38;color:#eef}
 button{font:inherit;border:0;border-radius:99px;padding:10px 18px;background:#262b38;color:#eef}
 #face{width:100%;max-width:420px;flex:0 0 auto}
 .eye{fill:#4fe3ff;transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}
@@ -28,7 +29,7 @@ input{flex:1;min-width:0;font:inherit;padding:10px 14px;border-radius:99px;borde
 </style>
 </head>
 <body>
-<header><button id="keyBtn">المفتاح</button><button id="stop">سكوت</button></header>
+<header><button id="keyBtn">Gemini</button><button id="groqBtn">Groq</button><select id="voice" aria-label="الصوت"><option value="Puck">صوت مرح</option><option value="Kore">صوت ثابت</option><option value="Aoede">صوت خفيف</option><option value="Charon">صوت هادي</option><option value="Sulafat">صوت دافي</option><option value="phone">صوت الموبايل (فصحى)</option></select><button id="stop">سكوت</button></header>
 <svg id="face" viewBox="0 0 300 180" aria-label="وش الروبوت">
 <rect class="eye" x="60" y="30" width="55" height="80" rx="27"/>
 <rect class="eye" x="185" y="30" width="55" height="80" rx="27"/>
@@ -49,22 +50,73 @@ function askKey(){
 }
 const state=s=>face.setAttribute('class',s||'');
 function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('log').append(d);$('log').scrollTop=1e9}
-function speak(t){
+const TTS=['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts'];
+let ctx=null, source=null, turn=0;
+function unlock(){const C=window.AudioContext||window.webkitAudioContext; if(!ctx&&C)ctx=new C(); ctx?.resume()}
+function hush(){turn++; try{source?.stop()}catch(e){} source=null; window.speechSynthesis?.cancel(); state()}
+function systemSpeak(t){
   if(!window.speechSynthesis)return state();
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t), v=speechSynthesis.getVoices();
-  u.lang='ar-EG';
-  const voice=v.find(x=>x.lang.replace('_','-')==='ar-EG')||v.find(x=>x.lang.startsWith('ar'));
-  if(voice)u.voice=voice;
+  const u=new SpeechSynthesisUtterance(t); u.lang='ar-SA'; u.rate=0.95;
   u.onstart=()=>state('talking'); u.onend=u.onerror=()=>state();
   speechSynthesis.speak(u);
 }
+async function speak(t){
+  hush(); if($('voice').value==='phone')return systemSpeak(t);
+  const mine=turn; state('thinking'); let why='';
+  for(const m of TTS){
+    try{
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:t,speech_metadata:{style:'friendly, cheerful, natural Egyptian Arabic'}}]}],
+          generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice:$('voice').value}}}})});
+      const j=await r.json();
+      if(!r.ok){why=r.status; continue}
+      const data=j.candidates[0].content.parts.find(p=>p.inlineData).inlineData.data;
+      const buf=await ctx.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
+      if(mine!==turn)return;
+      source=ctx.createBufferSource(); source.buffer=buf; source.connect(ctx.destination);
+      source.onended=()=>{if(mine===turn)state()};
+      state('talking'); source.start(); return;
+    }catch(e){why=e.message}
+  }
+  if(mine!==turn)return;
+  add(`صوت Gemini مش متاح دلوقتي (${why})، هستخدم صوت الموبايل.`,'bot'); systemSpeak(t);
+}
+let memGroq='';
+const getGroq=()=>{try{return localStorage.getItem('qkey')||memGroq}catch(e){return memGroq}};
+function askGroq(){
+  const k=prompt('الصق مفتاح Groq (بيبدأ بـ gsk_). سيبه فاضي عشان تمسحه:');
+  if(k===null)return; memGroq=k.trim();
+  try{localStorage.setItem('qkey',memGroq)}catch(e){}
+}
+const persona=()=>'انت روبوت صغير ودود. رد قصير في جملة أو اتنين، من غير رموز أو تنسيق. '+($('voice').value==='phone'?'رد بالعربية الفصحى البسيطة مع تشكيل الكلمات تشكيلا كاملا.':'رد بالعامية المصرية.');
+async function callGroq(){
+  let last;
+  const messages=[{role:'system',content:persona()},...history.slice(-20).map(h=>({role:h.role==='model'?'assistant':'user',content:h.parts[0].text}))];
+  for(const model of ['openai/gpt-oss-120b','openai/gpt-oss-20b']){
+    const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+getGroq()},
+      body:JSON.stringify({model,messages,reasoning_effort:'low'})});
+    const j=await r.json().catch(()=>({}));
+    const t=j.choices?.[0]?.message?.content?.trim();
+    if(r.ok&&t)return t;
+    last=`خطأ Groq ${r.status}: ${j.error?.message||''}`;
+  }
+  throw new Error(last);
+}
 async function call(){
+  let why;
+  if(getKey()){try{return await callGemini()}catch(e){why=e; if(!getGroq())throw e}}
+  const t=await callGroq();
+  if(why)add('Gemini مش متاح دلوقتي، الرد ده من Groq.','bot');
+  return t;
+}
+async function callGemini(){
   let last;
   for(const m of MODELS){
     const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
       method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':getKey()},
-      body:JSON.stringify({systemInstruction:{parts:[{text:'انت روبوت صغير ودود. رد بالعامية المصرية، رد قصير في جملة أو اتنين، من غير رموز أو تنسيق.'}]},contents:history.slice(-20)})});
+      body:JSON.stringify({systemInstruction:{parts:[{text:persona()}]},contents:history.slice(-20)})});
     const j=await r.json().catch(()=>({}));
     if(r.ok){
       const t=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('').trim();
@@ -78,26 +130,30 @@ async function call(){
 }
 async function send(text){
   if(busy||!text)return;
-  if(!getKey()){askKey(); if(!getKey())return}
+  if(!getKey()&&!getGroq()){askKey(); if(!getKey())return}
   busy=true; add(text,'me'); history.push({role:'user',parts:[{text}]}); state('thinking');
-  try{const t=await call(); history.push({role:'model',parts:[{text:t}]}); add(t,'bot'); state(); speak(t)}
+  try{const t=await call(); history.push({role:'model',parts:[{text:t}]}); add(t.replace(/[\u064B-\u0652]/g,''),'bot'); state(); speak(t)}
   catch(e){history.pop(); add(e.message,'bot'); state()}
   busy=false;
 }
 $('mic').onclick=()=>{
+  unlock();
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)return add('المتصفح ده مش بيدعم المايك، افتح الصفحة في Chrome أو اكتب.','bot');
   if(rec)return rec.stop();
-  window.speechSynthesis?.cancel();
+  hush();
   rec=new SR(); rec.lang='ar-EG';
   rec.onresult=e=>send(e.results[0][0].transcript);
   rec.onerror=e=>add('مشكلة في المايك: '+e.error,'bot');
   rec.onend=()=>{rec=null; if(face.getAttribute('class')==='listening')state()};
   state('listening'); rec.start();
 };
-$('form').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(!busy){$('text').value='';send(t)}};
+$('form').onsubmit=e=>{e.preventDefault();unlock();const t=$('text').value.trim();if(!busy){$('text').value='';send(t)}};
 $('keyBtn').onclick=askKey;
-$('stop').onclick=()=>{window.speechSynthesis?.cancel();state()};
+$('groqBtn').onclick=askGroq;
+$('stop').onclick=hush;
+try{$('voice').value=localStorage.getItem('gvoice')||'Puck'}catch(e){}
+$('voice').onchange=()=>{try{localStorage.setItem('gvoice',$('voice').value)}catch(e){}};
 </script>
 </body>
 </html>
