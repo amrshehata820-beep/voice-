@@ -132,7 +132,7 @@ jobs:
           echo "theme: $THEME" | tee -a "$GITHUB_STEP_SUMMARY"
           npx tsx src/cli/index.ts render KineticCaptions \
             -f portrait -t "$THEME" \
-            -p ../job/props.json \
+            -p ../job/props/props.json \
             --preset standard --concurrency 2 \
             -o ../job/kit.mp4
 
