@@ -1,0 +1,36 @@
+{
+ "status": "done",
+ "video": "video.mp4",
+ "template": "kit_captions",
+ "palette": "royal",
+ "title": "﴿وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ﴾",
+ "description": "﴿وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ﴾\nفَإِنَّ مَعَ الْعُسْرِ يُسْرًا {{94:5}}\n\n#شورتس #موشن_جرافيك #كابتن_عربي",
+ "hashtags": [
+  "#شورتس",
+  "#موشن_جرافيك",
+  "#كابتن_عربي"
+ ],
+ "duration_s": 15.7,
+ "metadata_source": "local",
+ "engine": "arabic-motion-kit",
+ "audio": true,
+ "captions": 10,
+ "reciter": "husary",
+ "verses": [
+  {
+   "kind": "ayah",
+   "words": 6,
+   "start_s": 0.0,
+   "end_s": 7.37,
+   "source": "reciter:husary"
+  },
+  {
+   "kind": "ayah",
+   "words": 4,
+   "start_s": 7.72,
+   "end_s": 14.98,
+   "source": "reciter:husary"
+  }
+ ],
+ "warnings": []
+}
