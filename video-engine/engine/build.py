@@ -35,22 +35,36 @@ def prepare(script, voice="Charon", bg_dir=None, hook=None, speed=1.0, style=Non
     t0 = time.time()
     segs = quran.segments(script)
     has_v = any(k == "ayah" for k, _t, _r in segs)
-    if has_v:
-        # A verse is read by a real reciter: build the voice track segment by
-        # segment, slowing only the spoken parts, never the recitation.
-        path, warns, spans = quran.build_audio(script, voice, speed=speed,
-                                               reciter=reciter, segs=segs)
-        dur = audio.duration(path)
-        ctx.quran_warnings = warns
-        ctx.quran_spans = spans
-        vo = {"path": path, "duration": dur}
-    else:
+
+    def build_voice():
+        if has_v:
+            # A verse is read by a real reciter: build the voice track segment
+            # by segment, slowing only the spoken parts, never the recitation.
+            path, warns, spans = quran.build_audio(script, voice, speed=speed,
+                                                   reciter=reciter, segs=segs)
+            dur = audio.duration(path)
+            ctx.quran_warnings = warns
+            ctx.quran_spans = spans
+            return {"path": path, "duration": dur}
         # One call for the whole script. The TTS voice holds a single persona
         # from the first word to the last; speaking line by line hands every
         # line to a separate call, and a separate call can come back as a
         # different person. The line breaks stay in the text, so the reader
         # still breathes between sentences.
-        vo = tts.synth(script.strip(), voice, style=style)
+        return tts.synth(script.strip(), voice, style=style)
+
+    try:
+        vo = build_voice()
+    except RuntimeError as exc:
+        # The speaker that started the video ran out of quota. Never hand the
+        # rest of the lines to another voice: say the WHOLE script again on
+        # the fallback engine, so the video still has one speaker.
+        print("[tts] الصوت الأول وقع في نص الفيديو (%s) - الفيديو كله هيتقال "
+              "من أول وجديد بصوت واحد على Groq" % str(exc)[:120], flush=True)
+        tts.reset_pin()
+        tts.force_groq()
+        vo = build_voice()
+
     path, dur = vo["path"], vo["duration"]
     if abs(speed - 1.0) >= 0.005 and not has_v:
         # Slow the voice before the timings are measured, so the captions

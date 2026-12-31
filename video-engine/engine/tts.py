@@ -159,6 +159,11 @@ def pinned():
     return dict(_PIN)
 
 
+def force_groq():
+    """Move the whole video to Groq, before any word has been spoken."""
+    _PIN.update(engine="groq", model=GROQ_MODEL)
+
+
 def synth(text, voice="Charon", model=None, style=None):
     """Synthesise text to a cached WAV, always with the same speaker.
 
