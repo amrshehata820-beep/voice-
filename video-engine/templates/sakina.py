@@ -17,11 +17,11 @@ class Sakina(TemplateBase):
     STYLE = "sakina"
     DEFAULT_PALETTE = "clean"
     FONT = "naskh_bold"
-    CAPTION_SIZE = 168
-    MAX_WORDS = 2
-    MAX_W_RATIO = 0.78
+    CAPTION_SIZE = 128
+    MAX_WORDS = 3
+    MAX_W_RATIO = 0.82
     MODE = "reveal"
-    NOTE = "كلمة أو اتنين بحجم كبير جدا، ظهور بطيء، فراغ مقصود"
+    NOTE = "جملة قصيرة من ٢-٣ كلمات، الكلمة الحالية مميزة، من غير فراغ"
 
     def setup(self):
         self.cy = int(self.H * 0.50)
@@ -43,11 +43,11 @@ class Sakina(TemplateBase):
         wob = math.sin(t * 0.55) * 46
         paste(img, self.glow, (self.W // 2 - 600 + wob, self.cy - 380),
               alpha=0.5 + 0.18 * math.sin(t * 0.8) + 0.35 * e)
-        ch = chunk_at(self.chunks, t)
+        ch, tc = self.chunk_hold(t)
         if ch:
-            draw_line(img, ch, t, self.g, p, self.W // 2, self.baseline(self.cy),
-                      mode="reveal", glow=False, fade=0.55, rise=10,
-                      dim_unspoken=False)
+            draw_line(img, ch, tc, self.g, p, self.W // 2, self.baseline(self.cy),
+                      mode="reveal", glow=True, glow_r=18, fade=0.55, rise=10,
+                      dim_unspoken=True, dim_alpha=0.45)
         d = ImageDraw.Draw(img)
         y = self.cy + 190
         d.line([(self.W // 2 - 100, y), (self.W // 2 + 100, y)],
