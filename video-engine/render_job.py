@@ -30,8 +30,8 @@ def main():
     ap.add_argument("--script-file", required=True)
     ap.add_argument("--template", required=True)
     ap.add_argument("--palette", default="royal")
-    ap.add_argument("--voice", default="Charon")
-    ap.add_argument("--speed", type=float, default=1.0)
+    ap.add_argument("--voice", default="")   # empty or "auto": the designer picks
+    ap.add_argument("--speed", default="auto")
     ap.add_argument("--reciter", default="husary")
     ap.add_argument("--design", default="auto", choices=["auto", "off"])
     ap.add_argument("--design-hint", default=None)
@@ -59,7 +59,15 @@ def main():
             raise ValueError("باليتة غير معروفة: " + a.palette)
 
         tpl_name, design_info = a.template, {"used": False}
-        voice, speed, pause = a.voice, a.speed, 0.0
+        # what the person asked for wins. The designer only fills a choice that
+        # was left empty or set to "auto" - it never writes over an explicit one.
+        want_voice = (a.voice or "").strip()
+        auto_voice = want_voice == "" or want_voice.lower() == "auto"
+        want_speed = str(a.speed or "").strip().lower()
+        auto_speed = want_speed in ("", "auto")
+        voice = "Charon" if auto_voice else want_voice
+        speed = 0.85 if auto_speed else float(want_speed)
+        pause = 0.0
         if a.design == "auto":
             from engine import designer
             words = len([w for w in script.split() if w.strip()])
@@ -74,22 +82,29 @@ def main():
                 design_info = {"used": True, "recipe": recipe,
                                "source": dinfo["source"],
                                "fixed_fields": dinfo["fixed"]}
-                # the recipe picks the voice and pace, unless the request pinned them
-                if recipe.get("voice") and a.voice in ("Charon", "", None):
+                # the recipe fills only what the request left open
+                if auto_voice and recipe.get("voice"):
                     voice = recipe["voice"]
-                if recipe.get("speed") and abs(a.speed - 0.85) < 0.001:
+                if auto_speed and recipe.get("speed"):
                     speed = recipe["speed"]
                 if recipe.get("pause"):
                     pause = recipe["pause"]
                 design_info["voice"] = voice
                 design_info["speed"] = speed
+                design_info["from"] = ("designer" if auto_voice else "request")
+                print("[voice] %s / %.2f — %s" % (
+                    voice, speed,
+                    "المصمم اختاره (المستخدم سابها تلقائي)" if auto_voice
+                    else "اختيار المستخدم، المصمم مالوش دخل"), flush=True)
                 design_info["pause"] = pause
             else:
                 design_info = {"used": False, "source": None}
         print("[render] tts + timings…", flush=True)
         ctx = build.prepare(script, voice, speed=speed, reciter=a.reciter, pause=pause)
-        print("[render] voice %.2fs (speed %.2f), tokens %d" % (ctx.voice_duration, speed, len(ctx.tokens)),
-              flush=True)
+        spoke = build.tts.pinned()
+        print("[render] voice %.2fs (speed %.2f), tokens %d, spoke: %s / %s"
+              % (ctx.voice_duration, speed, len(ctx.tokens),
+                 spoke["engine"], spoke["model"]), flush=True)
 
         video = os.path.join(a.out_dir, "video.mp4")
         if design_info.get("used"):
@@ -107,8 +122,10 @@ def main():
             "video": "video.mp4",
             "template": a.template,
             "palette": a.palette,
-            "voice": a.voice,
+            "voice": voice,
             "speed": speed,
+            "voice_engine": spoke["engine"],
+            "voice_model": spoke["model"],
             "reciter": a.reciter,
             "template_used": tpl_name,
             "design": design_info,
