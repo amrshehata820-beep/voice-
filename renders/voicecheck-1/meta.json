@@ -1,0 +1,99 @@
+{
+  "status": "done",
+  "video": "video.mp4",
+  "template": "modern_ui",
+  "palette": "mono",
+  "voice": "Charon",
+  "speed": 0.9,
+  "reciter": "husary",
+  "template_used": "recipe",
+  "design": {
+    "used": true,
+    "recipe": {
+      "scenes": [
+        {
+          "background": "gradient",
+          "motion": "breathe",
+          "transition": "fade",
+          "caption_pos": "center",
+          "caption_size": "m",
+          "rhythm": "calm",
+          "accent": "accent"
+        },
+        {
+          "background": "geometric",
+          "motion": "drift",
+          "transition": "cut",
+          "caption_pos": "lower",
+          "caption_size": "s",
+          "rhythm": "mid",
+          "accent": "accent2"
+        },
+        {
+          "background": "flat",
+          "motion": "push_in",
+          "transition": "wipe",
+          "caption_pos": "upper",
+          "caption_size": "l",
+          "rhythm": "fast",
+          "accent": "text"
+        },
+        {
+          "background": "gradient",
+          "motion": "still",
+          "transition": "fade",
+          "caption_pos": "center",
+          "caption_size": "m",
+          "rhythm": "mid",
+          "accent": "dim"
+        },
+        {
+          "background": "geometric",
+          "motion": "breathe",
+          "transition": "cut",
+          "caption_pos": "lower",
+          "caption_size": "s",
+          "rhythm": "calm",
+          "accent": "accent"
+        },
+        {
+          "background": "flat",
+          "motion": "drift",
+          "transition": "wipe",
+          "caption_pos": "upper",
+          "caption_size": "l",
+          "rhythm": "fast",
+          "accent": "accent2"
+        }
+      ],
+      "source": "groq",
+      "voice": "Kore",
+      "speed": 0.9,
+      "pause": 0.3,
+      "fixed_fields": 0,
+      "prompt_hint": null,
+      "scene_words": 7
+    },
+    "source": "groq",
+    "fixed_fields": 0,
+    "voice": "Kore",
+    "speed": 0.9,
+    "pause": 0.3
+  },
+  "duration_s": 28.57,
+  "size_mb": 11.37,
+  "render_s": 48.7,
+  "tts_s": 51.4,
+  "align_s": 0.6,
+  "total_s": 162.0,
+  "title": "المعادلة اللي هتطمنك لو الدنيا مقفلة معاك",
+  "description": "التوكل مش معناه إنك تستنى من غير حركة، ده معادلة واضحة من خطوتين: تعمل أقصى مجهود وتسيب النتيجة للي خلقك.\nافهم المعنى الحقيقي اللي هيشيل عنك ضغط التفكير الزيادة ويريح بالك.",
+  "hashtags": [
+    "#راحة_نفسية",
+    "#توكل_على_الله",
+    "#تطوير_الذات",
+    "#تحفيز",
+    "#شورتس"
+  ],
+  "metadata_source": "gemini"
+}
