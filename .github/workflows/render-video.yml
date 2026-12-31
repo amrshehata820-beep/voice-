@@ -1,25 +1,24 @@
 name: render-video
-run-name: render ${{ inputs.job }}
 
 on:
   workflow_dispatch:
     inputs:
       job:
-        description: 'معرّف المهمة (من الصفحة)'
+        description: 'job id from the studio page'
         required: true
       script:
-        description: 'السكريبت'
+        description: 'the script'
         required: true
       template:
-        description: 'القالب'
+        description: 'template id'
         required: true
         default: 'hikayat_ornament'
       palette:
-        description: 'الباليتة: royal / mono / clean'
+        description: 'palette: royal / mono / clean'
         required: true
         default: 'royal'
       voice:
-        description: 'صوت Gemini'
+        description: 'gemini voice'
         required: true
         default: 'Charon'
 
@@ -37,7 +36,6 @@ jobs:
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      VS_CACHE: ${{ runner.temp }}/vs-cache
       JOB: ${{ inputs.job }}
       TEMPLATE: ${{ inputs.template }}
       PALETTE: ${{ inputs.palette }}
@@ -60,7 +58,6 @@ jobs:
             exit 0
           fi
           tar -xzf video-bundle.tar.gz -C .
-          rm -rf .github
           ls -1
           git config user.name "video-render-bot"
           git config user.email "video-render-bot@users.noreply.github.com"
@@ -78,27 +75,19 @@ jobs:
       - name: Install python deps
         run: pip install -q -r video-engine/requirements.txt
 
-      - name: Check Pillow can shape Arabic (raqm)
+      - name: Check Pillow can shape Arabic
         run: |
-          python - <<'PY'
-          from PIL import features
-          ok = features.check('raqm')
-          print('raqm:', ok)
-          assert ok, 'Pillow has no raqm -> Arabic would render disconnected'
-          PY
+          python -c "from PIL import features; ok=features.check('raqm'); print('raqm:', ok); assert ok"
 
       - name: Write the script to a file
         run: |
           mkdir -p job
-          python - <<'PY'
-          import os, pathlib
-          text = os.environ["SCRIPT_TEXT"]
-          pathlib.Path("job/script.txt").write_text(text, encoding="utf-8")
-          print("chars:", len(text))
-          PY
+          python -c "import os,pathlib; p=pathlib.Path('job/script.txt'); p.write_text(os.environ['SCRIPT_TEXT'], encoding='utf-8'); print('chars:', len(os.environ['SCRIPT_TEXT']))"
 
       - name: Render
         working-directory: video-engine
+        env:
+          VS_CACHE: /tmp/vs-cache
         run: |
           python -u render_job.py \
             --script-file ../job/script.txt \
@@ -124,9 +113,5 @@ jobs:
         run: |
           echo "job: $JOB" >> "$GITHUB_STEP_SUMMARY"
           echo "template: $TEMPLATE / $PALETTE / $VOICE" >> "$GITHUB_STEP_SUMMARY"
-          if [ -f "renders/$JOB/meta.json" ]; then
-            cat "renders/$JOB/meta.json" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ -f "renders/$JOB/error.json" ]; then
-            cat "renders/$JOB/error.json" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          cat "renders/$JOB/meta.json" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+          cat "renders/$JOB/error.json" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
