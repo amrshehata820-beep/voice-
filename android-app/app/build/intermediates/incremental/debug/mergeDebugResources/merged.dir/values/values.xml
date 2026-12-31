@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_accent">#4DD4A4</color>
+    <color name="brand_bg">#0B0F14</color>
+    <color name="ic_launcher_background">#0B0F14</color>
+    <string name="app_name">استوديو الصوت</string>
+    <string name="save_failed">مقدرتش أحفظ الملف: %1$s</string>
+    <string name="saved_to">اتحفظ في %1$s: %2$s</string>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/brand_bg</item>
+        <item name="android:statusBarColor">@color/brand_bg</item>
+        <item name="android:navigationBarColor">@color/brand_bg</item>
+        <item name="android:colorAccent">@color/brand_accent</item>
+    </style>
+</resources>

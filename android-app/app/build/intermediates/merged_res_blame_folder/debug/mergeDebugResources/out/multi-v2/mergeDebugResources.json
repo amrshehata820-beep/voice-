@@ -1,0 +1,62 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.amr.voicestudio.app-debug-4:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "/home/runner/work/voice-/voice-/android-app/app/src/main/res/values/strings.xml",
+                    "from": {
+                        "startLines": "2,4,3",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,163,106",
+                        "endColumns": "50,63,56",
+                        "endOffsets": "101,222,158"
+                    },
+                    "to": {
+                        "startLines": "5,6,7",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "202,253,317",
+                        "endColumns": "50,63,56",
+                        "endOffsets": "248,312,369"
+                    }
+                },
+                {
+                    "source": "/home/runner/work/voice-/voice-/android-app/app/src/main/res/values/styles.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "7",
+                        "endColumns": "12",
+                        "endOffsets": "417"
+                    },
+                    "to": {
+                        "startLines": "8",
+                        "startColumns": "4",
+                        "startOffsets": "374",
+                        "endLines": "13",
+                        "endColumns": "12",
+                        "endOffsets": "736"
+                    }
+                },
+                {
+                    "source": "/home/runner/work/voice-/voice-/android-app/app/src/main/res/values/colors.xml",
+                    "from": {
+                        "startLines": "4,3,2",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "155,112,55",
+                        "endColumns": "46,42,56",
+                        "endOffsets": "197,150,107"
+                    },
+                    "to": {
+                        "startLines": "2,3,4",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,102,145",
+                        "endColumns": "46,42,56",
+                        "endOffsets": "97,140,197"
+                    }
+                }
+            ]
+        }
+    ]
+}
