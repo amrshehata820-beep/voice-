@@ -1,0 +1,99 @@
+{
+  "status": "done",
+  "video": "video.mp4",
+  "template": "modern_ui",
+  "palette": "mono",
+  "voice": "Charon",
+  "speed": 0.9,
+  "reciter": "husary",
+  "template_used": "recipe",
+  "design": {
+    "used": true,
+    "recipe": {
+      "scenes": [
+        {
+          "background": "gradient",
+          "motion": "drift",
+          "transition": "fade",
+          "caption_pos": "center",
+          "caption_size": "m",
+          "rhythm": "calm",
+          "accent": "dim"
+        },
+        {
+          "background": "flat",
+          "motion": "push_in",
+          "transition": "cut",
+          "caption_pos": "center",
+          "caption_size": "s",
+          "rhythm": "mid",
+          "accent": "accent2"
+        },
+        {
+          "background": "gradient",
+          "motion": "breathe",
+          "transition": "fade",
+          "caption_pos": "center",
+          "caption_size": "l",
+          "rhythm": "calm",
+          "accent": "accent"
+        },
+        {
+          "background": "geometric",
+          "motion": "drift",
+          "transition": "wipe",
+          "caption_pos": "lower",
+          "caption_size": "m",
+          "rhythm": "mid",
+          "accent": "text"
+        },
+        {
+          "background": "geometric",
+          "motion": "push_in",
+          "transition": "cut",
+          "caption_pos": "center",
+          "caption_size": "m",
+          "rhythm": "mid",
+          "accent": "accent2"
+        },
+        {
+          "background": "gradient",
+          "motion": "breathe",
+          "transition": "fade",
+          "caption_pos": "center",
+          "caption_size": "l",
+          "rhythm": "calm",
+          "accent": "accent"
+        }
+      ],
+      "source": "gemini",
+      "voice": "Orus",
+      "speed": 0.9,
+      "pause": 0.3,
+      "fixed_fields": 0,
+      "prompt_hint": null,
+      "scene_words": 7
+    },
+    "source": "gemini",
+    "fixed_fields": 0,
+    "voice": "Orus",
+    "speed": 0.9,
+    "pause": 0.3
+  },
+  "duration_s": 26.85,
+  "size_mb": 10.86,
+  "render_s": 63.7,
+  "tts_s": 12.1,
+  "align_s": 1.1,
+  "total_s": 139.4,
+  "title": "50% من قلقك هيختفي لو فهمت الآية دي",
+  "description": "معادلة التوكل بتتلخص في شقين: 100% سعي وأخذ بالأسباب، و100% تسليم للنتيجة.\nلما بتعمل اللي عليك وتسند الباقي لربنا، بتضمن راحة البال وحتمية الكفاية.\nاطمن، مفيش مجهود بيبدأ بالنية الصادقة وبيضيع.",
+  "hashtags": [
+    "#شورتس",
+    "#طمأنينة",
+    "#تطوير_الذات",
+    "#راحة_نفسية",
+    "#توكل_على_الله"
+  ],
+  "metadata_source": "gemini"
+}
