@@ -23,10 +23,26 @@ class Encoder:
                                      stderr=subprocess.PIPE)
 
     def write(self, frame):
-        if isinstance(frame, np.ndarray):
-            self.proc.stdin.write(frame.astype(np.uint8).tobytes())
-        else:
-            self.proc.stdin.write(frame.convert("RGB").tobytes())
+        try:
+            if isinstance(frame, np.ndarray):
+                self.proc.stdin.write(frame.astype(np.uint8).tobytes())
+            else:
+                self.proc.stdin.write(frame.convert("RGB").tobytes())
+        except (BrokenPipeError, ValueError) as exc:
+            # ffmpeg died before consuming the whole stream: surface why,
+            # otherwise the caller only sees a bare Broken pipe.
+            try:
+                self.proc.stdin.close()
+            except Exception:
+                pass
+            err = ""
+            try:
+                err = self.proc.stderr.read().decode(errors="replace")[-1500:]
+            except Exception:
+                pass
+            raise RuntimeError(
+                "ffmpeg stopped while encoding (exit %r): %s"
+                % (self.proc.poll(), err.strip() or exc)) from None
 
     def close(self):
         self.proc.stdin.close()
