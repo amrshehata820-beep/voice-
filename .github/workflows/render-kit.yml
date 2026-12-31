@@ -25,6 +25,10 @@ on:
         description: 'speech rate 0.7 - 1.2'
         required: true
         default: '0.85'
+      reciter:
+        description: 'reciter for verse lines: husary / alafasy'
+        required: false
+        default: 'husary'
 
 permissions:
   contents: write
@@ -48,6 +52,7 @@ jobs:
       PALETTE: ${{ inputs.palette }}
       VOICE: ${{ inputs.voice }}
       SPEED: ${{ inputs.speed }}
+      RECITER: ${{ inputs.reciter }}
       SCRIPT_TEXT: ${{ inputs.script }}
       VS_CACHE: /tmp/vs-cache
     steps:
@@ -85,7 +90,8 @@ jobs:
             --out-dir job \
             --voice "$VOICE" \
             --speed "${SPEED:-0.85}" \
-            --palette "$PALETTE"
+            --palette "$PALETTE" \
+            --reciter "${RECITER:-husary}"
 
       - name: Get arabic-motion-kit
         run: |
