@@ -178,6 +178,19 @@ footer{max-width:620px;margin:0 auto;padding:6px 16px 24px;font-size:11px;color:
     <div class="note">أصوات Gemini متعددة اللغات. <b>Charon</b> هو اللي اتجرّب على العربي في الفيديوهات التجريبية؛ لو صوت تاني طلع غريب في النطق، رجّع Charon.</div>
   </div>
 
+  <div class="card">
+    <div class="lbl"><span>سرعة الكلام</span><b id="spdName">٠٫٨٥×</b></div>
+    <input type="range" id="spd" min="0.7" max="1.2" step="0.05" value="0.85"
+           style="width:100%;accent-color:#3fbf7f;direction:ltr">
+    <div class="note">٠٫٧ = بطيء وهادي · ١٫٠ = طبيعي · ١٫٢ = سريع. التبطيء بيحافظ على نبرة الصوت، والكابشن بيتحسب على الصوت بعد التبطيء فمبيخرجش عن التزامن.</div>
+  </div>
+
+  <div class="card">
+    <div class="lbl"><span>القارئ (للآيات)</span><b id="recName">الحصري</b></div>
+    <div class="pals" id="recs"></div>
+    <div class="note">لو حطيت آية بالشكل <b>{{13:28}}</b> (سورة:آية) هتتقري بصوت القارئ ده بدل الـTTS.</div>
+  </div>
+
   <button class="primary" id="btnGo">اعمل الفيديو</button>
   <div class="status" id="status"></div>
 
@@ -256,7 +269,7 @@ footer{max-width:620px;margin:0 auto;padding:6px 16px 24px;font-size:11px;color:
 var OWNER = "amrshehata820-beep";
 var REPO  = "voice-";
 var BRANCH= "main";
-var WORKFLOW = "render.yml";
+var WORKFLOW = "render-video.yml";
 var API = "https://api.github.com";
 var PAGES = "https://amrshehata820-beep.github.io/voice-/";
 var LS_TOKEN = "vs_token_v1";
@@ -291,7 +304,7 @@ var VOICES = [
   {id:"Sadachbia", d:"سريع الإيقاع"}
 ];
 
-var state = { sel:{template:"hikayat_ornament", palette:"royal", voice:"Charon"}, timer:null, job:null };
+var state = { sel:{template:"hikayat_ornament", palette:"royal", voice:"Charon", speed:0.85, reciter:"husary"}, timer:null, job:null };
 
 /* ---------- helpers ---------- */
 function $(id){ return document.getElementById(id); }
@@ -379,11 +392,43 @@ function renderVoices(){
   $("voiceName").textContent = state.sel.voice;
 }
 
+/* ---------- speed + reciter ---------- */
+var RECITERS=[{id:"husary",name:"الحصري"},{id:"alafasy",name:"العفاسي"}];
+function arDigits(x){ return String(x).replace(/[0-9]/g, function(d){ return "٠١٢٣٤٥٦٧٨٩"[+d]; }); }
+function spdLabel(v){ return arDigits(v.toFixed(2).replace(".","٫")) + "×"; }
+function renderRecs(){
+  var box=$("recs"); if(!box) return; box.innerHTML="";
+  RECITERS.forEach(function(r){
+    var b=el("button","pal"+(state.sel.reciter===r.id?" sel":""));
+    b.type="button";
+    b.appendChild(el("span","pn",r.name));
+    b.onclick=function(){ state.sel.reciter=r.id; saveSel(); renderRecs(); };
+    box.appendChild(b);
+  });
+  var cur=RECITERS.filter(function(x){return x.id===state.sel.reciter;})[0];
+  if($("recName")) $("recName").textContent = cur?cur.name:"—";
+}
+function initSpeed(){
+  var s=$("spd"); if(!s) return;
+  if(!state.sel.speed) state.sel.speed=0.85;
+  s.value=state.sel.speed;
+  if($("spdName")) $("spdName").textContent=spdLabel(state.sel.speed);
+  s.oninput=function(){
+    state.sel.speed=parseFloat(s.value);
+    if($("spdName")) $("spdName").textContent=spdLabel(state.sel.speed);
+    saveSel();
+  };
+}
+
 function saveSel(){ try{ localStorage.setItem(LS_SEL, JSON.stringify(state.sel)); }catch(e){} }
 function loadSel(){
   try{
     var s=JSON.parse(localStorage.getItem(LS_SEL)||"null");
-    if(s && s.template && s.palette && s.voice) state.sel=s;
+    if(s && s.template && s.palette && s.voice){
+      state.sel.template=s.template; state.sel.palette=s.palette; state.sel.voice=s.voice;
+      if(s.speed) state.sel.speed=s.speed;
+      if(s.reciter) state.sel.reciter=s.reciter;
+    }
   }catch(e){}
 }
 
@@ -429,7 +474,9 @@ function startRender(){
       script: script,
       template: state.sel.template,
       palette: state.sel.palette,
-      voice: state.sel.voice
+      voice: state.sel.voice,
+      speed: String(state.sel.speed),
+      reciter: state.sel.reciter
     }
   };
 
@@ -645,7 +692,7 @@ function fallbackCopy(text){
 /* ---------- init ---------- */
 function init(){
   loadSel();
-  renderTemplates(); renderPals(); renderVoices(); renderHist(); updateCount();
+  renderTemplates(); renderPals(); renderVoices(); renderRecs(); initSpeed(); renderHist(); updateCount();
 
   $("script").addEventListener("input", updateCount);
   $("btnClear").onclick=function(){ $("script").value=""; updateCount(); };
