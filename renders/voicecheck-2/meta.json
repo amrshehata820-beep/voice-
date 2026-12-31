@@ -1,0 +1,102 @@
+{
+  "status": "done",
+  "video": "video.mp4",
+  "template": "modern_ui",
+  "palette": "mono",
+  "voice": "Charon",
+  "speed": 0.85,
+  "voice_engine": "groq",
+  "voice_model": "canopylabs/orpheus-arabic-saudi",
+  "reciter": "husary",
+  "template_used": "recipe",
+  "design": {
+    "used": true,
+    "recipe": {
+      "scenes": [
+        {
+          "background": "geometric",
+          "motion": "still",
+          "transition": "cut",
+          "caption_pos": "center",
+          "caption_size": "l",
+          "rhythm": "calm",
+          "accent": "accent"
+        },
+        {
+          "background": "gradient",
+          "motion": "drift",
+          "transition": "fade",
+          "caption_pos": "lower",
+          "caption_size": "m",
+          "rhythm": "mid",
+          "accent": "accent2"
+        },
+        {
+          "background": "flat",
+          "motion": "breathe",
+          "transition": "wipe",
+          "caption_pos": "upper",
+          "caption_size": "s",
+          "rhythm": "fast",
+          "accent": "text"
+        },
+        {
+          "background": "geometric",
+          "motion": "push_in",
+          "transition": "fade",
+          "caption_pos": "center",
+          "caption_size": "m",
+          "rhythm": "mid",
+          "accent": "dim"
+        },
+        {
+          "background": "gradient",
+          "motion": "still",
+          "transition": "cut",
+          "caption_pos": "lower",
+          "caption_size": "l",
+          "rhythm": "calm",
+          "accent": "accent"
+        },
+        {
+          "background": "flat",
+          "motion": "drift",
+          "transition": "wipe",
+          "caption_pos": "upper",
+          "caption_size": "s",
+          "rhythm": "fast",
+          "accent": "text"
+        }
+      ],
+      "source": "groq",
+      "voice": "Kore",
+      "speed": 0.9,
+      "pause": 0.3,
+      "fixed_fields": 0,
+      "prompt_hint": null,
+      "scene_words": 7
+    },
+    "source": "groq",
+    "fixed_fields": 0,
+    "voice": "Charon",
+    "speed": 0.85,
+    "from": "request",
+    "pause": 0.3
+  },
+  "duration_s": 27.64,
+  "size_mb": 12.01,
+  "render_s": 82.7,
+  "tts_s": 10.5,
+  "align_s": 2.1,
+  "total_s": 105.4,
+  "title": "ليه معادلة التوكل بتختصر نص تعبك؟",
+  "description": "خطوتين بيلخصوا معنى التوكل الحقيقي: تعمل أقصى ما عندك وتسيب النتيجة للي خلقك.\nالفرق بين السعي والتواكل هو اللي بيحدد راحة بالك، اطمن سعيك مش هيضيع.",
+  "hashtags": [
+    "#توكل_على_الله",
+    "#راحة_نفسية",
+    "#سعي",
+    "#طمأنينة",
+    "#shorts"
+  ],
+  "metadata_source": "gemini"
+}
