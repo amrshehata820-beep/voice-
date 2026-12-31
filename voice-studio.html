@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>استوديو الصوت</title>
+<style>
+  :root{
+    --bg:#0b0f14; --card:#141b24; --card2:#1b2430; --line:#26323f;
+    --txt:#e8eef6; --dim:#93a4b8; --accent:#4dd4a4; --accent2:#2f9e79;
+    --warn:#f0b429; --err:#ff6b6b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:"Segoe UI","Noto Naskh Arabic","Tahoma",system-ui,-apple-system,sans-serif;
+    font-size:16px;line-height:1.7}
+  body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+  header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;
+    padding:14px 16px calc(10px);background:rgba(11,15,20,.92);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line)}
+  header h1{font-size:18px;margin:0;flex:1;font-weight:700;letter-spacing:.2px}
+  header .sub{font-size:11px;color:var(--dim);display:block;font-weight:400;margin-top:2px}
+  .iconbtn{background:var(--card2);border:1px solid var(--line);color:var(--txt);
+    width:42px;height:42px;border-radius:12px;font-size:18px;display:grid;place-items:center;cursor:pointer}
+  .iconbtn:active{background:#26323f}
+  main{max-width:620px;margin:0 auto;padding:14px 14px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .lbl{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-size:13px;color:var(--dim);margin-bottom:8px;font-weight:600}
+  .lbl b{color:var(--txt);font-weight:700}
+  textarea{width:100%;min-height:150px;resize:vertical;background:var(--card2);
+    border:1px solid var(--line);border-radius:12px;color:var(--txt);padding:12px;
+    font-family:inherit;font-size:16px;line-height:1.8;outline:none}
+  textarea:focus{border-color:var(--accent2)}
+  .row{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:8px}
+  .mini{background:none;border:0;color:var(--dim);font-size:13px;font-family:inherit;
+    cursor:pointer;padding:6px 8px;border-radius:8px}
+  .mini:active{background:var(--card2)}
+  .count{font-size:12px;color:var(--dim)}
+  .count.over{color:var(--warn)}
+  .voices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  @media(min-width:520px){.voices{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .voice{background:var(--card2);border:1px solid var(--line);border-radius:12px;
+    padding:10px;text-align:right;cursor:pointer;font-family:inherit;color:var(--txt)}
+  .voice .vn{font-size:15px;font-weight:700;display:block}
+  .voice .vd{font-size:11.5px;color:var(--dim);display:block;margin-top:2px;line-height:1.4}
+  .voice .vg{font-size:10px;color:#6f8296;display:block;margin-top:4px}
+  .voice.sel{border-color:var(--accent);background:rgba(77,212,164,.10);box-shadow:0 0 0 1px rgba(77,212,164,.35) inset}
+  input[type=range]{width:100%;-webkit-appearance:none;height:34px;background:transparent}
+  input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--card2);border:1px solid var(--line)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
+    background:var(--accent);border:3px solid #0b0f14;margin-top:-11px;box-shadow:0 0 0 1px var(--accent2)}
+  .speedmarks{display:flex;justify-content:space-between;font-size:11px;color:#6f8296;margin-top:-6px}
+  .primary{width:100%;border:0;border-radius:16px;padding:17px;font-size:18px;font-weight:700;
+    font-family:inherit;background:linear-gradient(180deg,var(--accent),var(--accent2));color:#06241a;
+    cursor:pointer;margin-bottom:12px;box-shadow:0 6px 18px rgba(77,212,164,.18)}
+  .primary:disabled{opacity:.55;box-shadow:none}
+  .primary:active{transform:translateY(1px)}
+  .status{font-size:13.5px;border-radius:12px;padding:0;margin:0 0 12px;min-height:0;
+    color:var(--dim);overflow:hidden;transition:all .2s}
+  .status.on{padding:11px 12px;background:var(--card);border:1px solid var(--line)}
+  .status.err{color:var(--err);border-color:rgba(255,107,107,.35);background:rgba(255,107,107,.07)}
+  .status.ok{color:var(--accent);border-color:rgba(77,212,164,.3);background:rgba(77,212,164,.07)}
+  .status.busy{color:var(--warn);border-color:rgba(240,180,41,.3);background:rgba(240,180,41,.07)}
+  audio{width:100%;margin-top:4px}
+  .btn{background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:12px;
+    padding:11px 14px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .btn:active{background:#26323f}
+  .btn.acc{border-color:var(--accent2);color:var(--accent)}
+  .hidden{display:none !important}
+  ul.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  ul.hist li{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px}
+  .hrow{display:flex;gap:8px;align-items:flex-start}
+  .htxt{flex:1;font-size:13.5px;color:var(--txt);line-height:1.6;word-break:break-word}
+  .hmeta{font-size:11px;color:var(--dim);margin-top:4px}
+  .hbtns{display:flex;gap:6px;flex-shrink:0}
+  .hbtns button{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;
+    width:38px;height:38px;font-size:15px;cursor:pointer;display:grid;place-items:center}
+  .empty{font-size:13px;color:var(--dim);text-align:center;padding:8px 0}
+  .sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}
+  .sheet .panel{background:var(--card);width:100%;max-width:620px;margin:0 auto;
+    border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);max-height:92vh;overflow:auto}
+  .sheet h2{font-size:16px;margin:0 0 4px}
+  .sheet p{font-size:12.5px;color:var(--dim);margin:0 0 12px}
+  .sheet input[type=password],.sheet input[type=text]{width:100%;background:var(--card2);
+    border:1px solid var(--line);border-radius:12px;color:var(--txt);padding:13px;font-size:15px;
+    font-family:inherit;outline:none;direction:ltr;text-align:left}
+  .sheet input:focus{border-color:var(--accent2)}
+  .sheet .actions{display:flex;gap:8px;margin-top:12px}
+  .sheet .actions .btn{flex:1}
+  .note{font-size:11.5px;color:#6f8296;margin-top:12px;line-height:1.6}
+  .note a{color:var(--accent)}
+  footer{max-width:620px;margin:0 auto;padding:6px 16px 24px;font-size:11px;color:#5d6f82;text-align:center}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(240,180,41,.3);
+    border-top-color:var(--warn);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-inline-end:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div style="flex:1">
+    <h1>استوديو الصوت</h1>
+    <span class="sub">اكتب كلامك… واختار الصوت… واسمع</span>
+  </div>
+  <button class="iconbtn" id="openSettings" title="الإعدادات" aria-label="الإعدادات">⚙</button>
+</header>
+
+<main>
+  <section class="card">
+    <div class="lbl"><span>النص</span><span class="count" id="count">٠ حرف</span></div>
+    <textarea id="text" placeholder="اكتب أو الصق الكلام هنا…" maxlength="6000"></textarea>
+    <div class="row">
+      <button class="mini" id="clearText">مسح النص</button>
+      <button class="mini" id="pasteBtn">الصق من الحافظة</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="lbl"><span>الصوت</span><span id="voiceName" style="color:var(--txt)"></span></div>
+    <div class="voices" id="voices"></div>
+  </section>
+
+  <section class="card">
+    <div class="lbl"><span>السرعة</span><b id="speedVal">١٫٠×</b></div>
+    <input type="range" id="speed" min="0.7" max="1.3" step="0.05" value="1">
+    <div class="speedmarks"><span>٠٫٧× أبطأ</span><span>١×</span><span>١٫٣× أسرع</span></div>
+  </section>
+
+  <button class="primary" id="speakBtn">اتكلم</button>
+  <div class="status" id="status"></div>
+
+  <section class="card hidden" id="playerCard">
+    <div class="lbl"><span>المقطع الحالي</span><span id="playerMeta" style="font-size:12px"></span></div>
+    <audio id="audio" controls preload="metadata"></audio>
+    <div class="row">
+      <button class="btn acc" id="downloadBtn">تحميل الملف الصوتي</button>
+      <button class="btn" id="shareBtn">مشاركة</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="lbl"><span>آخر المقاطع</span><button class="mini" id="clearHist">مسح السجل</button></div>
+    <ul class="hist" id="hist"></ul>
+    <div class="empty" id="histEmpty">لسه مفيش مقاطع. اكتب حاجة ودوس «اتكلم».</div>
+  </section>
+</main>
+
+<footer>الصوت من Gemini TTS · مفتاحك متخزن على جهازك بس</footer>
+
+<div class="sheet hidden" id="settings">
+  <div class="panel">
+    <h2>الإعدادات</h2>
+    <p>مفتاح Gemini API بتاعك. بيتخزن في المتصفح على الجهاز ده بس، ومش بيتبعت لحد غير جوجل وقت توليد الصوت.</p>
+    <input type="password" id="keyInput" placeholder="AIza…" autocomplete="off" spellcheck="false">
+    <div class="actions">
+      <button class="btn acc" id="saveKey">حفظ المفتاح</button>
+      <button class="btn" id="closeSettings">قفل</button>
+    </div>
+    <div class="actions">
+      <button class="btn" id="delKey" style="color:var(--err)">مسح المفتاح من الجهاز</button>
+    </div>
+    <div class="note">بتجيب مفتاح منين؟ من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> — مجاني، والحصة اليومية كافية للاستخدام العادي.</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
+  var MODEL_MAIN = "gemini-3.8-flash-tts";
+  var MODEL_FALLBACK = "gemini-3.8-flash-lite-tts";
+  var MAX_CHARS = 5000;
+  var LS_KEY="vs_gemini_key", LS_VOICE="vs_voice", LS_SPEED="vs_speed";
+  var MAX_HISTORY = 10;
+
+  var VOICES = [
+    {id:"Achird",       ar:"أشيرد",        d:"ودود ودافئ",        g:"رجالي"},
+    {id:"Kore",         ar:"كوري",          d:"حازمة وواضحة",      g:"نسائي"},
+    {id:"Puck",         ar:"باك",           d:"حيوي ومتحمس",       g:"رجالي"},
+    {id:"Charon",       ar:"كارون",         d:"عميق ومعلوماتي",    g:"رجالي"},
+    {id:"Aoede",        ar:"أويد",          d:"خفيف ومنعش",        g:"نسائي"},
+    {id:"Leda",         ar:"ليدا",          d:"شبابي وصغير",       g:"نسائي"},
+    {id:"Orus",         ar:"أوروس",         d:"قوي وواثق",         g:"رجالي"},
+    {id:"Sulafat",      ar:"سولافات",       d:"دافئ وحنون",        g:"نسائي"},
+    {id:"Algenib",      ar:"ألجنيب",        d:"أجشّ وخشن",         g:"رجالي"},
+    {id:"Zephyr",       ar:"زفير",          d:"مشرق وحيوي",        g:"نسائي"},
+    {id:"Sadaltager",   ar:"سادالتاجر",     d:"متمكن وواثق",       g:"رجالي"},
+    {id:"Gacrux",       ar:"جاكروكس",       d:"ناضج وهادئ",        g:"نسائي"}
+  ];
+
+  var $ = function(id){ return document.getElementById(id); };
+  var state = { key:"", voice:"Achird", speed:1, blob:null, url:null, text:"", busy:false };
+  var audioEl = $("audio");
+
+  /* ---------- أرقام عربية ---------- */
+  function arNum(n){ return String(n).replace(/[0-9]/g, function(d){ return "٠١٢٣٤٥٦٧٨٩"[+d]; }); }
+  function arSpeed(v){ return arNum(v.toFixed(2).replace(/0$/,"").replace(/\.$/,"")) + "×"; }
+
+  /* ---------- إعدادات ---------- */
+  function loadSettings(){
+    try{
+      state.key = localStorage.getItem(LS_KEY) || "";
+      var v = localStorage.getItem(LS_VOICE);
+      if(v && VOICES.some(function(x){return x.id===v;})) state.voice = v;
+      var s = parseFloat(localStorage.getItem(LS_SPEED));
+      if(s>=0.7 && s<=1.3) state.speed = s;
+    }catch(e){}
+  }
+  function saveSetting(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+
+  /* ---------- الأصوات ---------- */
+  function renderVoices(){
+    var box = $("voices"); box.innerHTML="";
+    VOICES.forEach(function(v){
+      var b = document.createElement("button");
+      b.className = "voice" + (v.id===state.voice ? " sel":"");
+      b.type = "button";
+      b.setAttribute("data-voice", v.id);
+      b.innerHTML = '<span class="vn">'+v.ar+'</span><span class="vd">'+v.d+'</span><span class="vg">'+v.g+' · '+v.id+'</span>';
+      b.addEventListener("click", function(){
+        state.voice = v.id; saveSetting(LS_VOICE, v.id); renderVoices(); updateVoiceLabel();
+      });
+      box.appendChild(b);
+    });
+    updateVoiceLabel();
+  }
+  function voiceObj(id){ return VOICES.filter(function(v){return v.id===id;})[0] || VOICES[0]; }
+  function updateVoiceLabel(){ $("voiceName").textContent = voiceObj(state.voice).ar; }
+
+  /* ---------- الحالة ---------- */
+  var statusTimer = null;
+  function setStatus(msg, kind){
+    var el = $("status");
+    if(statusTimer){ clearTimeout(statusTimer); statusTimer=null; }
+    if(!msg){ el.className="status"; el.innerHTML=""; return; }
+    el.className = "status on " + (kind||"");
+    el.innerHTML = (kind==="busy" ? '<span class="spin"></span>' : "") + msg;
+  }
+
+  /* ---------- API ---------- */
+  function friendlyError(status, body){
+    var err = (body && body.error) || {};
+    var msg = String(err.message || "");
+    var st = String(err.status || "");
+    console.log("[voice-studio] API error", status, st, msg);
+    if(status===400 && /API key not valid|API_KEY_INVALID/i.test(msg+st))
+      return "المفتاح مش صح. افتح الإعدادات (⚙) وحط مفتاح Gemini الصحيح.";
+    if(status===400 && /not supported|unsupported|language/i.test(msg))
+      return "الطلب مش مدعوم بالشكل ده. جرب نص أقصر أو من غير رموز غريبة.";
+    if(status===400) return "الطلب اترفض (٤٠٠). جرب نص أقصر أو من غير رموز غريبة.";
+    if(status===401) return "المفتاح مش مقبول. اتأكد منه في الإعدادات.";
+    if(status===403) return "المفتاح مش مسموح له بالخدمة دي. اتأكد إن Gemini API مفعّل على المفتاح.";
+    if(status===404) return "الموديل مش متاح على المفتاح ده دلوقتي.";
+    if(status===429) return "الحصة خلصت أو في طلبات كتير دلوقتي. استنى دقيقة وجرب تاني.";
+    if(status>=500) return "سيرفر جوجل مشغول دلوقتي. جرب تاني بعد شوية.";
+    return "حصل خطأ ومقدرناش نولّد الصوت (كود " + arNum(status||0) + "). جرب تاني.";
+  }
+
+  function b64ToBlob(b64, type){
+    var bin = atob(b64), len = bin.length, bytes = new Uint8Array(len);
+    for(var i=0;i<len;i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], {type: type || "audio/wav"});
+  }
+
+  function pickAudio(json){
+    // المسار الحالي: steps[].content[] من نوع audio وفيه data (base64)
+    var best = null;
+    if(json && Array.isArray(json.steps)){
+      json.steps.forEach(function(s){
+        if(s && s.type==="model_output" && Array.isArray(s.content)){
+          s.content.forEach(function(c){ if(c && c.type==="audio" && c.data) best = c; });
+        }
+      });
+    }
+    if(!best && json && Array.isArray(json.outputs)){
+      json.outputs.forEach(function(o){ if(o && o.data && o.type==="audio") best=o; });
+    }
+    if(!best && json && json.output_audio && json.output_audio.data) best = json.output_audio;
+    return best;
+  }
+
+  function requestBody(text, voice, model){
+    return {
+      model: model,
+      input: [{
+        type: "user_input",
+        content: [{ type: "text", text: text }]
+      }],
+      response_format: { type: "audio", mime_type: "audio/wav" },
+      generation_config: { speech_config: [{ voice: voice }] }
+    };
+  }
+
+  function callApi(text, voice, model){
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, 120000);
+    return fetch(API_URL, {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", "x-goog-api-key": state.key },
+      body: JSON.stringify(requestBody(text, voice, model)),
+      signal: ctrl.signal
+    }).then(function(res){
+      return res.text().then(function(txt){
+        clearTimeout(timer);
+        var body = null;
+        try{ body = txt ? JSON.parse(txt) : null; }catch(e){ console.log("[voice-studio] non-json", txt.slice(0,400)); }
+        if(!res.ok){
+          var e = new Error("http_"+res.status); e.status = res.status; e.body = body; throw e;
+        }
+        return body;
+      });
+    }).catch(function(err){
+      clearTimeout(timer);
+      if(err && err.name==="AbortError"){ var e2=new Error("timeout"); e2.timeout=true; throw e2; }
+      throw err;
+    });
+  }
+
+  /* ---------- التوليد ---------- */
+  function generate(){
+    if(state.busy) return;
+    var text = $("text").value.trim();
+    if(!text){ setStatus("اكتب الكلام الأول.", "err"); $("text").focus(); return; }
+    if(text.length > MAX_CHARS){
+      setStatus("النص طويل (" + arNum(text.length) + " حرف). أقصى حد " + arNum(MAX_CHARS) + " حرف — قسّمه لأكتر من مقطع.", "err");
+      return;
+    }
+    if(!state.key){
+      setStatus("محتاج مفتاح Gemini الأول. افتح الإعدادات (⚙) وحطه.", "err");
+      openSettings(); return;
+    }
+
+    state.busy = true;
+    $("speakBtn").disabled = true;
+    $("speakBtn").textContent = "بيتولّد…";
+    setStatus("بيتولّد الصوت بصوت " + voiceObj(state.voice).ar + "…", "busy");
+
+    callApi(text, state.voice, MODEL_MAIN).catch(function(err){
+      if(err && err.status === 404){
+        setStatus("بنجرب موديل أسرع…", "busy");
+        return callApi(text, state.voice, MODEL_FALLBACK);
+      }
+      throw err;
+    }).then(function(json){
+      var aud = pickAudio(json);
+      if(!aud || !aud.data){
+        console.log("[voice-studio] no audio", JSON.stringify(json).slice(0,600));
+        throw new Error("no_audio");
+      }
+      var mime = aud.mime_type || aud.mimeType || "audio/wav";
+      var blob = b64ToBlob(aud.data, mime);
+      showResult(blob, text, state.voice, state.speed);
+      setStatus("الصوت جاهز — دوس ▶.", "ok");
+      statusTimer = setTimeout(function(){ setStatus(""); }, 4000);
+      return addHistory(blob, text, state.voice, state.speed);
+    }).catch(function(err){
+      if(err && err.timeout){ setStatus("التوليد خد وقت طويل. جرب نص أقصر أو جرب تاني.", "err"); }
+      else if(err && err.status){ setStatus(friendlyError(err.status, err.body), "err"); }
+      else if(err && err.message==="no_audio"){ setStatus("جوجل رجّعت رد من غير صوت. جرب نص أقصر أو صوت تاني.", "err"); }
+      else if(err && /fetch|network|Failed/i.test(String(err.message))){ setStatus("مفيش اتصال بالإنترنت. اتأكد من الشبكة وجرب تاني.", "err"); }
+      else { setStatus("حصل خطأ غير متوقع. جرب تاني.", "err"); console.log("[voice-studio] error", err); }
+    }).then(function(){
+      state.busy = false;
+      $("speakBtn").disabled = false;
+      $("speakBtn").textContent = "اتكلم";
+    });
+  }
+
+  function showResult(blob, text, voice, speed){
+    if(state.url) URL.revokeObjectURL(state.url);
+    state.blob = blob; state.text = text;
+    state.url = URL.createObjectURL(blob);
+    audioEl.src = state.url;
+    audioEl.playbackRate = speed;
+    $("playerCard").classList.remove("hidden");
+    $("playerMeta").textContent = voiceObj(voice).ar + " · " + arSpeed(speed);
+    audioEl.play().catch(function(){ /* autoplay محجوب — المستخدم يدوس */ });
+  }
+
+  /* ---------- سرعة ---------- */
+  function applySpeed(v){
+    state.speed = v;
+    audioEl.playbackRate = v;
+    $("speedVal").textContent = arSpeed(v);
+    saveSetting(LS_SPEED, String(v));
+    var pm = $("playerMeta");
+    if(pm && state.blob) pm.textContent = voiceObj(state.voice).ar + " · " + arSpeed(v);
+  }
+
+  /* ---------- WAV ---------- */
+  function encodeWav(buffer){
+    var ch = buffer.numberOfChannels, len = buffer.length, sr = buffer.sampleRate;
+    var data = new Float32Array(len);
+    if(ch>1){
+      var l = buffer.getChannelData(0), r = buffer.getChannelData(1);
+      for(var i=0;i<len;i++) data[i] = (l[i]+r[i])/2;
+    } else {
+      data = buffer.getChannelData(0);
+    }
+    var out = new ArrayBuffer(44 + len*2), view = new DataView(out);
+    function str(off,s){ for(var i=0;i<s.length;i++) view.setUint8(off+i, s.charCodeAt(i)); }
+    str(0,"RIFF"); view.setUint32(4, 36 + len*2, true); str(8,"WAVE");
+    str(12,"fmt "); view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);
+    view.setUint32(24,sr,true); view.setUint32(28,sr*2,true); view.setUint16(32,2,true); view.setUint16(34,16,true);
+    str(36,"data"); view.setUint32(40, len*2, true);
+    var off = 44;
+    for(var j=0;j<len;j++,off+=2){
+      var s = Math.max(-1, Math.min(1, data[j]));
+      view.setInt16(off, s<0 ? s*0x8000 : s*0x7FFF, true);
+    }
+    return new Blob([out], {type:"audio/wav"});
+  }
+
+  function renderAtSpeed(blob, rate){
+    if(Math.abs(rate-1) < 0.001) return Promise.resolve(blob);
+    if(!window.OfflineAudioContext && !window.webkitOfflineAudioContext) return Promise.resolve(blob);
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    return blob.arrayBuffer().then(function(ab){
+      return new OAC(1, 1, 24000).decodeAudioData(ab.slice(0));
+    }).then(function(buf){
+      var sr = buf.sampleRate;
+      var frames = Math.max(1, Math.ceil(buf.duration / rate * sr));
+      var octx = new OAC(1, frames, sr);
+      var src = octx.createBufferSource();
+      src.buffer = buf; src.playbackRate.value = rate;
+      src.connect(octx.destination); src.start();
+      return octx.startRendering();
+    }).then(function(rendered){ return encodeWav(rendered); })
+      .catch(function(e){ console.log("[voice-studio] speed render failed", e); return blob; });
+  }
+
+  function fileName(){
+    var d = new Date(), p = function(n){ return (n<10?"0":"")+n; };
+    return "voice-studio-" + d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + ".wav";
+  }
+
+  function download(blob, rate){
+    setStatus("بنجهّز الملف…", "busy");
+    renderAtSpeed(blob, rate).then(function(out){
+      var url = URL.createObjectURL(out);
+      var a = document.createElement("a");
+      a.href = url; a.download = fileName();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 20000);
+      setStatus("الملف نزل على جهازك.", "ok");
+      statusTimer = setTimeout(function(){ setStatus(""); }, 4000);
+    });
+  }
+
+  /* ---------- السجل (IndexedDB) ---------- */
+  var memStore = [];
+  function db(){
+    return new Promise(function(res, rej){
+      if(!window.indexedDB) return rej(new Error("no idb"));
+      var r = indexedDB.open("voice-studio", 1);
+      r.onupgradeneeded = function(){ 
+        var d = r.result;
+        if(!d.objectStoreNames.contains("clips")) d.createObjectStore("clips", {keyPath:"id"});
+      };
+      r.onsuccess = function(){ res(r.result); };
+      r.onerror = function(){ rej(r.error); };
+    });
+  }
+  function idbAll(){
+    return db().then(function(d){
+      return new Promise(function(res, rej){
+        var tx = d.transaction("clips","readonly"), st = tx.objectStore("clips");
+        var rq = st.getAll();
+        rq.onsuccess = function(){ res(rq.result || []); };
+        rq.onerror = function(){ rej(rq.error); };
+      });
+    });
+  }
+  function idbPut(item){
+    return db().then(function(d){
+      return new Promise(function(res, rej){
+        var tx = d.transaction("clips","readwrite");
+        tx.objectStore("clips").put(item);
+        tx.oncomplete = function(){ res(true); };
+        tx.onerror = function(){ rej(tx.error); };
+      });
+    });
+  }
+  function idbDel(id){
+    return db().then(function(d){
+      return new Promise(function(res){
+        var tx = d.transaction("clips","readwrite");
+        tx.objectStore("clips").delete(id);
+        tx.oncomplete = function(){ res(true); };
+        tx.onerror = function(){ res(false); };
+      });
+    });
+  }
+
+  var history = [];
+
+  function addHistory(blob, text, voice, speed){
+    var item = { id: "c"+Date.now()+"-"+Math.random().toString(36).slice(2,7), ts: Date.now(),
+                 text: text.slice(0,4000), voice: voice, speed: speed, blob: blob };
+    history.unshift(item);
+    var extra = history.slice(MAX_HISTORY);
+    history = history.slice(0, MAX_HISTORY);
+    renderHistory();
+    var chain = Promise.resolve();
+    extra.forEach(function(x){ chain = chain.then(function(){ return idbDel(x.id); }).catch(function(){}); });
+    return chain.then(function(){ return idbPut(item); }).catch(function(e){ console.log("[voice-studio] history save failed", e); });
+  }
+
+  function loadHistory(){
+    idbAll().then(function(items){
+      items.sort(function(a,b){ return b.ts - a.ts; });
+      history = items.slice(0, MAX_HISTORY);
+      var extra = items.slice(MAX_HISTORY);
+      extra.forEach(function(x){ idbDel(x.id).catch(function(){}); });
+      renderHistory();
+    }).catch(function(){ renderHistory(); });
+  }
+
+  function fmtTime(ts){
+    var d = new Date(ts), now = new Date();
+    var sameDay = d.toDateString() === now.toDateString();
+    var hm = arNum(("0"+d.getHours()).slice(-2)) + ":" + arNum(("0"+d.getMinutes()).slice(-2));
+    if(sameDay) return hm;
+    return arNum(d.getDate()) + "/" + arNum(d.getMonth()+1) + " · " + hm;
+  }
+
+  function renderHistory(){
+    var ul = $("hist"); ul.innerHTML = "";
+    $("histEmpty").classList.toggle("hidden", history.length>0);
+    history.forEach(function(it){
+      var li = document.createElement("li");
+      var div = document.createElement("div"); div.className="hrow";
+      var left = document.createElement("div"); left.style.flex="1"; left.style.minWidth="0";
+      var t = document.createElement("div"); t.className="htxt";
+      t.textContent = it.text.length>90 ? it.text.slice(0,90)+"…" : it.text;
+      var m = document.createElement("div"); m.className="hmeta";
+      m.textContent = voiceObj(it.voice).ar + " · " + arSpeed(it.speed) + " · " + fmtTime(it.ts);
+      left.appendChild(t); left.appendChild(m);
+      var btns = document.createElement("div"); btns.className="hbtns";
+      var pb = document.createElement("button"); pb.type="button"; pb.textContent="▶"; pb.title="تشغيل";
+      pb.addEventListener("click", function(){
+        if(state.url) URL.revokeObjectURL(state.url);
+        state.blob = it.blob; state.text = it.text; state.voice = it.voice;
+        state.url = URL.createObjectURL(it.blob);
+        audioEl.src = state.url;
+        audioEl.playbackRate = it.speed;
+        $("playerCard").classList.remove("hidden");
+        $("playerMeta").textContent = voiceObj(it.voice).ar + " · " + arSpeed(it.speed);
+        $("text").value = it.text; updateCount();
+        audioEl.play().catch(function(){});
+      });
+      var db2 = document.createElement("button"); db2.type="button"; db2.textContent="⬇"; db2.title="تحميل";
+      db2.addEventListener("click", function(){ download(it.blob, it.speed); });
+      btns.appendChild(pb); btns.appendChild(db2);
+      div.appendChild(left); div.appendChild(btns);
+      li.appendChild(div);
+      ul.appendChild(li);
+    });
+  }
+
+  /* ---------- الإعدادات (UI) ---------- */
+  function openSettings(){
+    var k = $("keyInput");
+    k.value = state.key ? "••••••••••••••••" : "";
+    k.dataset.real = state.key ? "1":"";
+    $("settings").classList.remove("hidden");
+    k.focus();
+  }
+  function closeSettings(){ $("settings").classList.add("hidden"); }
+
+  function updateCount(){
+    var n = $("text").value.length;
+    var el = $("count");
+    el.textContent = arNum(n) + " حرف";
+    el.classList.toggle("over", n > MAX_CHARS);
+  }
+
+  /* ---------- ربط الأحداث ---------- */
+  $("text").addEventListener("input", updateCount);
+  $("clearText").addEventListener("click", function(){ $("text").value=""; updateCount(); $("text").focus(); });
+  $("pasteBtn").addEventListener("click", function(){
+    if(navigator.clipboard && navigator.clipboard.readText){
+      navigator.clipboard.readText().then(function(t){
+        if(t){ $("text").value = t; updateCount(); }
+      }).catch(function(){ setStatus("المتصفح منع القراءة من الحافظة. الصق بإيدك.", "err"); });
+    } else {
+      setStatus("الصق بإيدك — المتصفح مش بيسمح بالقراءة من الحافظة.", "err");
+    }
+  });
+  $("speed").addEventListener("input", function(e){ applySpeed(parseFloat(e.target.value)); });
+  $("speakBtn").addEventListener("click", generate);
+  $("downloadBtn").addEventListener("click", function(){
+    if(state.blob) download(state.blob, state.speed);
+  });
+  $("shareBtn").addEventListener("click", function(){
+    if(!state.blob) return;
+    var f = new File([state.blob], fileName(), {type:"audio/wav"});
+    if(navigator.canShare && navigator.canShare({files:[f]})){
+      navigator.share({files:[f], title:"مقطع صوتي"}).catch(function(){});
+    } else {
+      setStatus("المشاركة مش مدعومة هنا — استخدم زرار التحميل.", "err");
+    }
+  });
+  $("clearHist").addEventListener("click", function(){
+    var ids = history.map(function(x){ return x.id; });
+    history = []; renderHistory();
+    ids.forEach(function(id){ idbDel(id).catch(function(){}); });
+  });
+  $("openSettings").addEventListener("click", openSettings);
+  $("closeSettings").addEventListener("click", closeSettings);
+  $("settings").addEventListener("click", function(e){ if(e.target === $("settings")) closeSettings(); });
+  $("saveKey").addEventListener("click", function(){
+    var k = $("keyInput");
+    var v = (k.dataset.real ? state.key : k.value).trim();
+    if(!v || v.indexOf("•")===0){ setStatus("اكتب المفتاح الأول.", "err"); return; }
+    state.key = v; saveSetting(LS_KEY, v);
+    closeSettings();
+    setStatus("المفتاح اتحفظ على الجهاز.", "ok");
+    statusTimer = setTimeout(function(){ setStatus(""); }, 3000);
+  });
+  $("delKey").addEventListener("click", function(){
+    state.key = ""; try{ localStorage.removeItem(LS_KEY); }catch(e){}
+    $("keyInput").value = ""; $("keyInput").dataset.real = "";
+    setStatus("المفتاح اتمسح من الجهاز.", "ok");
+    statusTimer = setTimeout(function(){ setStatus(""); }, 3000);
+  });
+
+  /* ---------- بداية ---------- */
+  loadSettings();
+  renderVoices();
+  $("speed").value = state.speed;
+  applySpeed(state.speed);
+  updateCount();
+  loadHistory();
+  if(!state.key){
+    setStatus("محتاج مفتاح Gemini الأول. افتح الإعدادات (⚙) وحطه — بيتخزن على جهازك بس.", "busy");
+  }
+})();
+</script>
+</body>
+</html>
