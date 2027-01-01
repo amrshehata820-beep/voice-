@@ -1,0 +1,48 @@
+{
+ "ok": true,
+ "pages": [
+  {
+   "text": "جرب الكلام ده",
+   "at_s": 0.5,
+   "bands": [
+    [
+     1370,
+     1459
+    ]
+   ],
+   "gaps": [],
+   "font_px": 84.0,
+   "estimated_width_px": 278,
+   "min_gap_px": 12.6
+  },
+  {
+   "text": "﴿وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ﴾",
+   "at_s": 5.07,
+   "bands": [
+    [
+     1377,
+     1475
+    ]
+   ],
+   "gaps": [],
+   "font_px": 66.1,
+   "estimated_width_px": 826,
+   "min_gap_px": 9.9
+  },
+  {
+   "text": "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "at_s": 12.73,
+   "bands": [
+    [
+     1342,
+     1484
+    ]
+   ],
+   "gaps": [],
+   "font_px": 84.0,
+   "estimated_width_px": 643,
+   "min_gap_px": 12.6
+  }
+ ],
+ "problems": []
+}

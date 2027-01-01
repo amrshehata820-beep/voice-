@@ -1,0 +1,48 @@
+{
+ "ok": true,
+ "note": "3 pages across 3 segments",
+ "segments": [
+  {
+   "index": 0,
+   "kind": "tts",
+   "source": "tts:Charon",
+   "startMs": 0,
+   "endMs": 1030
+  },
+  {
+   "index": 1,
+   "kind": "ayah",
+   "source": "reciter:husary",
+   "startMs": 1380,
+   "endMs": 8750
+  },
+  {
+   "index": 2,
+   "kind": "ayah",
+   "source": "reciter:husary",
+   "startMs": 9100,
+   "endMs": 16360
+  }
+ ],
+ "pages": [
+  {
+   "text": "جرب الكلام ده",
+   "start_ms": 0,
+   "end_ms": 1000,
+   "segment": 0
+  },
+  {
+   "text": "﴿وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ﴾",
+   "start_ms": 1380,
+   "end_ms": 8750,
+   "segment": 1
+  },
+  {
+   "text": "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا",
+   "start_ms": 9100,
+   "end_ms": 16362,
+   "segment": 2
+  }
+ ],
+ "problems": []
+}

@@ -1,0 +1,43 @@
+{
+ "status": "done",
+ "video": "video.mp4",
+ "template": "kit_captions",
+ "palette": "royal",
+ "title": "جرب الكلام ده",
+ "description": "جرب الكلام ده\n﴿وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ﴾\nفَإِنَّ مَعَ الْعُسْرِ يُسْرًا {{94:5}}\n\n#شورتس #موشن_جرافيك #كابتن_عربي",
+ "hashtags": [
+  "#شورتس",
+  "#موشن_جرافيك",
+  "#كابتن_عربي"
+ ],
+ "duration_s": 17.07,
+ "metadata_source": "local",
+ "engine": "arabic-motion-kit",
+ "audio": true,
+ "captions": 13,
+ "reciter": "husary",
+ "verses": [
+  {
+   "kind": "tts",
+   "words": 3,
+   "start_s": 0.0,
+   "end_s": 1.03,
+   "source": "tts:Charon"
+  },
+  {
+   "kind": "ayah",
+   "words": 6,
+   "start_s": 1.38,
+   "end_s": 8.75,
+   "source": "reciter:husary"
+  },
+  {
+   "kind": "ayah",
+   "words": 4,
+   "start_s": 9.1,
+   "end_s": 16.36,
+   "source": "reciter:husary"
+  }
+ ],
+ "warnings": []
+}
