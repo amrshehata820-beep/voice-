@@ -98,7 +98,8 @@ jobs:
             --voice "$VOICE" \
             --speed "${SPEED:-0.85}" \
             --palette "$PALETTE" \
-            --reciter "${RECITER:-husary}"
+            --reciter "${RECITER:-husary}" \
+            --max-words 10 --max-chars 70
 
       - name: Get arabic-motion-kit
         run: |
@@ -107,7 +108,7 @@ jobs:
           git fetch --depth 1 origin "$KIT_REF" && git checkout -q FETCH_HEAD || echo "using the default branch"
           echo "kit commit: $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Light fonts (Amiri + IBM Plex Sans Arabic)
+      - name: Patch the kit (light fonts + caption page timing)
         working-directory: .kit
         run: |
           python - <<'PY'
@@ -119,11 +120,29 @@ jobs:
           s = re.sub(r"display: \{family: '[^']+', weight: \d+\}", "display: {family: 'Amiri', weight: 700}", s)
           p.write_text(s, encoding='utf-8')
           print([l for l in s.splitlines() if 'family:' in l][:6])
+
+          # A caption page must leave the screen when its segment ends: with the
+          # default 500ms linger the narrator line would still be visible when the
+          # verse starts, and the two would read as one line.
+          q = pathlib.Path('src/core/captions/pages.ts')
+          t = q.read_text(encoding='utf-8')
+          if 'lingerMs = 500' not in t:
+              raise SystemExit('pages.ts: lingerMs default not found, check the kit version')
+          q.write_text(t.replace('lingerMs = 500', 'lingerMs = 0'), encoding='utf-8')
+          print('page linger: 0ms')
           PY
 
       - name: Install kit deps
         working-directory: .kit
         run: npm ci --no-audit --no-fund
+
+      - name: Check caption pages stay inside their segment
+        working-directory: .kit
+        run: |
+          set -o pipefail
+          mkdir -p ../renders/$JOB
+          npx tsx ../video-kit/check_pages.ts ../job/props/props.json ../job/meta.json ../renders/$JOB/page_check.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Voice into public/
         run: |
