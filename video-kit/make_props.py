@@ -83,6 +83,28 @@ def captions_from_estimate(words, t0=0.25):
     return caps
 
 
+def apply_segment_breaks(caps, spans):
+    """End the caption page at every script segment boundary.
+
+    A narrator line and a verse (and two verses) must never share a page: the
+    kit groups words into pages on its own, so the last word of each segment
+    carries pageBreakAfter and the next segment starts a fresh page.
+    """
+    if not caps or not spans:
+        return caps
+    total = sum(int(n) for _, n, _, _ in spans)
+    if total != len(caps):
+        print("[kit] segments cover %d words but %d captions: no page breaks" % (total, len(caps)),
+              flush=True)
+        return caps
+    i = 0
+    for _kind, n, _t0, _t1 in spans:
+        i += int(n)
+        if 0 < i <= len(caps):
+            caps[i - 1]["pageBreakAfter"] = True
+    return caps
+
+
 def speak(script, lines, out_dir, voice, speed, reciter):
     """One WAV for the whole script: reciter for verses, the voice for the rest.
 
@@ -105,8 +127,8 @@ def main():
     ap.add_argument("--palette", default="royal")
     ap.add_argument("--style", default="karaoke",
                     choices=["karaoke", "pill", "underline", "color", "boxed", "reveal"])
-    ap.add_argument("--max-words", type=int, default=4)
-    ap.add_argument("--max-chars", type=int, default=26)
+    ap.add_argument("--max-words", type=int, default=10)
+    ap.add_argument("--max-chars", type=int, default=70)
     ap.add_argument("--bg-image", default=None)
     ap.add_argument("--reciter", default="husary", choices=["husary", "alafasy"])
     ap.add_argument("--no-audio", action="store_true")
@@ -151,6 +173,7 @@ def main():
         caps = captions_from_estimate(words)
     if not caps:
         raise SystemExit("مفيش كابشن اتكوّن من السكريبت.")
+    caps = apply_segment_breaks(caps, spans or [("line", len(l.split()), 0, 0) for l in lines])
     duration = max(duration or 0.0, caps[-1]["endMs"] / 1000.0) + TAIL
 
     props = {
