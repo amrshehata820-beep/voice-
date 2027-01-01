@@ -130,6 +130,33 @@ jobs:
               raise SystemExit('pages.ts: lingerMs default not found, check the kit version')
           q.write_text(t.replace('lingerMs = 500', 'lingerMs = 0'), encoding='utf-8')
           print('page linger: 0ms')
+
+          # A wrapped caption line must not run into the line under it, and a verse
+          # should read as one line: give the lines real spacing and fit the page
+          # into the safe width instead of letting it wrap.
+          k = pathlib.Path('src/templates/KineticCaptions/KineticCaptions.tsx')
+          c = k.read_text(encoding='utf-8')
+          if 'lineHeight: 1.5,' not in c:
+              raise SystemExit('KineticCaptions: lineHeight 1.5 not found, check the kit version')
+          c = c.replace('lineHeight: 1.5,', 'lineHeight: 1.95,')
+          old_font = 'const fontSize = (isPortrait ? 84 : isSquare ? 78 : 72) * u;'
+          if old_font not in c:
+              raise SystemExit('KineticCaptions: fontSize line not found, check the kit version')
+          new_font = (
+              'const baseFontSize = (isPortrait ? 84 : isSquare ? 78 : 72) * u;\n'
+              '  // Fit the page into the safe width instead of wrapping it: a verse stays\n'
+              '  // on one line, shrinking to no less than 60% of the base size.\n'
+              '  const pageChars = page ? page.text.length : 0;\n'
+              '  const fitScale = pageChars > 0 ? Math.min(1, (contentWidth * 0.96) / (pageChars * 0.255 * baseFontSize)) : 1;\n'
+              '  const fontSize = baseFontSize * Math.max(0.6, fitScale);'
+          )
+          c = c.replace(old_font, new_font)
+          old_layout = 'const {u, isPortrait, isSquare, safe} = useLayout();'
+          if old_layout not in c:
+              raise SystemExit('KineticCaptions: layout destructure not found')
+          c = c.replace(old_layout, 'const {u, isPortrait, isSquare, safe, contentWidth} = useLayout();')
+          k.write_text(c, encoding='utf-8')
+          print('captions: line-height 1.95, page fit on')
           PY
 
       - name: Install kit deps
@@ -172,6 +199,13 @@ jobs:
             -p ../job/props/props.json \
             --preset standard --concurrency 2 \
             -o ../job/kit.mp4
+
+      - name: Check caption lines do not overlap
+        run: |
+          set -o pipefail
+          pip install -q pillow
+          python -u video-kit/check_lines.py job/kit.mp4 "renders/$JOB/page_check.json" "renders/$JOB/line_check.json" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Collect the result
         if: success()
