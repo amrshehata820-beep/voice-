@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>عمرو الصغير</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f6c9a5'/%3E%3Ccircle cx='23' cy='28' r='5' fill='%23241d2d'/%3E%3Ccircle cx='41' cy='28' r='5' fill='%23241d2d'/%3E%3Cpath d='M22 40q10 8 20 0' stroke='%23241d2d' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b1020;
     -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
@@ -481,8 +482,8 @@ function drawParticles(t){
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1-k) * 0.9;
     ctx.fillStyle = "#ffffff";
-    ctx.font = "700 " + (18 + k*20)*U + "px system-ui, sans-serif";
-    ctx.fillText("z", z.x + k*14*U, z.y - k*56*U);
+    ctx.font = "700 " + (16 + k*18)*U + "px system-ui, sans-serif";
+    ctx.fillText("z", z.x + k*10*U, z.y - k*34*U);
     ctx.restore();
   }
   for (const d of pet.dust){
@@ -623,8 +624,8 @@ function update(dt, hour){
       pet.vx = 0;
       pet.zzzTimer = (pet.zzzTimer || 0) - dt;
       if (pet.zzzTimer <= 0){
-        pet.zzzTimer = 0.62;
-        pet.zzz.push({ x: pet.x + 46*U, y: pet.y - 300*U, life: 2.2, max: 2.2 });
+        pet.zzzTimer = 0.7;
+        pet.zzz.push({ x: pet.x + (pet.face>0?46:-46)*U, y: pet.y - 214*U, life: 2.4, max: 2.4 });
       }
       break;
     }
