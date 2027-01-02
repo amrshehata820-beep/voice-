@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>عمرو الصغير</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b1020;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none}
+  #hint{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));
+    text-align:center;font:600 15px/1.5 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+    color:#fff;opacity:.9;pointer-events:none;transition:opacity 1s ease;
+    text-shadow:0 2px 10px rgba(0,0,0,.6)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">دوس عليّا … أو اسحبني</div>
+<script>
+"use strict";
+
+/* ============================================================
+   ★★★  مكان تبديل صورة الوش — سطر واحد بس  ★★★
+   حطّ مسار صورة وش عمرو هنا، مثال:  'face.jpg'
+   أو رابط كامل: 'https://example.com/face.jpg'
+   لو سبتها فاضية '' هيشتغل بوش كرتوني مؤقت (placeholder).
+   الصورة بتتقصّ جوّه الراس وبتاخد نفس حدود الستيكر والظل.
+   ============================================================ */
+const FACE_IMAGE_SRC = "";
+
+/* لو الصورة طلعت كبيرة أو صغيرة جوه الراس، عدّل الرقمين دول بس */
+const FACE_ZOOM    = 1.08;   // 1 = عادي، 1.2 = أقرب للوش
+const FACE_SHIFT_Y = -0.01;  // بالسالب = لفوق
+
+/* ---------- أدوات للتجربة والاختبار (مش بتأثر على الاستخدام العادي) ---------- */
+const Q = new URLSearchParams(location.search);
+const HOUR_OVERRIDE  = Q.has("hour")  ? parseFloat(Q.get("hour"))  : null;
+const STATE_OVERRIDE = Q.get("state") || null;      // idle|walk|run|jump|sleep|react|drag
+const FACE_OVERRIDE  = Q.get("face")  || null;
+
+const cv  = document.getElementById("c");
+const ctx = cv.getContext("2d");
+const hint = document.getElementById("hint");
+
+let W = 360, H = 800, DPR = 1, U = 1, groundY = 700;
+const clamp = (v,a,b) => v < a ? a : v > b ? b : v;
+const lerp  = (a,b,t) => a + (b-a)*t;
+const rnd   = (a,b) => a + Math.random()*(b-a);
+const pick  = a => a[(Math.random()*a.length)|0];
+
+/* ---------- حالة الشخصية ---------- */
+const pet = {
+  x: 180, y: 700, vx: 0, vy: 0,
+  face: 1,                 // 1 = بيبص يمين، -1 = شمال
+  state: "idle", stateT: 0, phase: 0,
+  mood: "calm", blink: 0, blinkNext: 2.4, look: 0,
+  idleFor: 0, actIn: 2.5, dragging: false,
+  hearts: [], dust: [], zzz: []
+};
+
+/* ---------- بالِت الوقت (نهار / ليل) ---------- */
+const PAL = {
+  dawn:  { sky:["#3b2b63","#8f5a86","#f0a97f"], ground:["#5a4668","#2f2438"], orb:"#ffd0a3",
+           glow:"rgba(255,190,140,.40)", hill:"#4f3a5c", hillFar:"#7a5b83", stars:false, lamp:true,
+           shirt:"#f3a05f", pants:"#3a3357", skin:"#f6c9a5", hair:"#2a2130" },
+  day:   { sky:["#6fc9ff","#b7e6ff","#eaf8ff"], ground:["#93d98f","#3f8f5e"], orb:"#fff6b0",
+           glow:"rgba(255,240,150,.45)", hill:"#6fbf85", hillFar:"#a9dcc4", stars:false, lamp:false,
+           shirt:"#ff8a5c", pants:"#2f4b8f", skin:"#f6c9a5", hair:"#2a2130" },
+  dusk:  { sky:["#2b2450","#8b3f6b","#ff8f5e"], ground:["#5b4064","#2a1e33"], orb:"#ffb27a",
+           glow:"rgba(255,140,90,.40)", hill:"#432c4c", hillFar:"#6b3f63", stars:false, lamp:true,
+           shirt:"#9b7ae0", pants:"#2b2547", skin:"#f6c9a5", hair:"#2a2130" },
+  night: { sky:["#050818","#101635","#232c57"], ground:["#28304f","#12172b"], orb:"#e8eeff",
+           glow:"rgba(150,180,255,.28)", hill:"#141b34", hillFar:"#1b2547", stars:true, lamp:true,
+           shirt:"#5f7ed8", pants:"#2a3050", skin:"#f0c09d", hair:"#221b28" }
+};
+function nowHour(){
+  if (HOUR_OVERRIDE !== null) return HOUR_OVERRIDE;
+  const d = new Date();
+  return d.getHours() + d.getMinutes()/60;
+}
+function phaseOf(h){
+  if (h >= 5 && h < 7.5)  return "dawn";
+  if (h >= 7.5 && h < 16.5) return "day";
+  if (h >= 16.5 && h < 19.5) return "dusk";
+  return "night";
+}
+
+/* ---------- نجوم وسُحُب ---------- */
+let stars = [];
+function makeStars(){
+  stars = [];
+  const n = 64;
+  for (let i=0;i<n;i++) stars.push({ x: Math.random(), y: Math.random()*0.62, r: rnd(0.7,2.0), p: rnd(0,6.28) });
+}
+makeStars();
+const clouds = [
+  { x:0.18, y:0.14, s:1.0, v:0.006 },
+  { x:0.62, y:0.24, s:0.72, v:0.010 },
+  { x:0.86, y:0.10, s:0.55, v:0.014 }
+];
+
+/* ---------- مقاس الشاشة ---------- */
+function resize(){
+  W = window.innerWidth; H = window.innerHeight;
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  cv.style.width = W+"px"; cv.style.height = H+"px";
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  U = Math.min(W/360, H/800);
+  groundY = Math.round(H - Math.max(78*U, H*0.10));
+  pet.x = clamp(pet.x, 62*U, W-62*U);
+  pet.y = Math.min(pet.y, groundY);
+}
+window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", () => setTimeout(resize, 120));
+
+/* ---------- رسم المشهد ---------- */
+function drawScene(pal, hour, t){
+  const g = ctx.createLinearGradient(0,0,0,groundY+30);
+  g.addColorStop(0, pal.sky[0]); g.addColorStop(0.55, pal.sky[1]); g.addColorStop(1, pal.sky[2]);
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,groundY+30);
+
+  // نجوم الليل
+  if (pal.stars){
+    for (const s of stars){
+      const tw = 0.55 + 0.45*Math.sin(t*1.6 + s.p);
+      ctx.globalAlpha = tw;
+      ctx.fillStyle = "#eaf1ff";
+      ctx.beginPath(); ctx.arc(s.x*W, s.y*groundY, s.r*U, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // الشمس / القمر
+  const prog = ((hour % 24) + 24) % 24 / 24;
+  const ox = W*0.14 + W*0.72*prog;
+  const oy = groundY*(0.60 - 0.40*Math.sin(Math.PI*clamp(prog,0,1)));
+  const rr = 30*U;
+  const halo = ctx.createRadialGradient(ox,oy,rr*0.4, ox,oy,rr*4.2);
+  halo.addColorStop(0, pal.glow); halo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(ox,oy,rr*4.2,0,6.2832); ctx.fill();
+  ctx.fillStyle = pal.orb;
+  ctx.beginPath(); ctx.arc(ox,oy,rr,0,6.2832); ctx.fill();
+  if (pal === PAL.night){                       // فوهات القمر
+    ctx.fillStyle = "rgba(190,200,225,.55)";
+    ctx.beginPath(); ctx.arc(ox-rr*0.28, oy-rr*0.22, rr*0.20,0,6.2832); ctx.fill();
+    ctx.beginPath(); ctx.arc(ox+rr*0.30, oy+rr*0.10, rr*0.14,0,6.2832); ctx.fill();
+    ctx.beginPath(); ctx.arc(ox-rr*0.05, oy+rr*0.36, rr*0.10,0,6.2832); ctx.fill();
+  }
+
+  // سُحُب
+  if (!pal.stars){
+    for (const c of clouds){
+      const cx = ((c.x + t*c.v) % 1.25 - 0.12) * W;
+      const cy = c.y*groundY;
+      ctx.fillStyle = "rgba(255,255,255,.72)";
+      const s = c.s*U;
+      ctx.beginPath();
+      ctx.ellipse(cx,          cy,        46*s, 20*s, 0,0,6.2832);
+      ctx.ellipse(cx-32*s,     cy+7*s,    28*s, 15*s, 0,0,6.2832);
+      ctx.ellipse(cx+34*s,     cy+6*s,    32*s, 16*s, 0,0,6.2832);
+      ctx.fill();
+    }
+  }
+
+  // تلال بعيدة (طبقتين للعمق)
+  ctx.fillStyle = pal.hillFar;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY+12*U);
+  ctx.quadraticCurveTo(W*0.30, groundY-96*U, W*0.62, groundY+2*U);
+  ctx.quadraticCurveTo(W*0.85, groundY-48*U, W, groundY+10*U);
+  ctx.lineTo(W, groundY+70*U); ctx.lineTo(0, groundY+70*U); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = pal.hill;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY+16*U);
+  ctx.quadraticCurveTo(W*0.18, groundY-46*U, W*0.40, groundY+10*U);
+  ctx.quadraticCurveTo(W*0.66, groundY-28*U, W, groundY+14*U);
+  ctx.lineTo(W, groundY+80*U); ctx.lineTo(0, groundY+80*U); ctx.closePath(); ctx.fill();
+
+  // الأرض
+  const gg = ctx.createLinearGradient(0, groundY, 0, H);
+  gg.addColorStop(0, pal.ground[0]); gg.addColorStop(1, pal.ground[1]);
+  ctx.fillStyle = gg;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY+16*U);
+  ctx.quadraticCurveTo(W*0.5, groundY-10*U, W, groundY+16*U);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+  // لمعة على الأرض
+  ctx.fillStyle = "rgba(255,255,255,.10)";
+  ctx.beginPath();
+  ctx.moveTo(0, groundY+16*U);
+  ctx.quadraticCurveTo(W*0.5, groundY-10*U, W, groundY+16*U);
+  ctx.lineTo(W, groundY+22*U);
+  ctx.quadraticCurveTo(W*0.5, groundY-4*U, 0, groundY+22*U);
+  ctx.closePath(); ctx.fill();
+
+  // نجيلة
+  if (!pal.stars){
+    ctx.strokeStyle = "rgba(0,0,0,.13)"; ctx.lineWidth = 2*U; ctx.lineCap = "round";
+    for (let i=0;i<9;i++){
+      const gx = ((i*0.117 + 0.05) % 1) * W;
+      const gy = groundY + (12 + (i%3)*10)*U;
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx - 3*U, gy - 7*U); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 4*U, gy - 8*U); ctx.stroke();
+    }
+  }
+
+  // لمبة دافية بالليل
+  if (pal.lamp){
+    const lx = W*0.84, ly = groundY*0.30;
+    const lg = ctx.createRadialGradient(lx,ly,0, lx,ly, W*0.55);
+    lg.addColorStop(0, "rgba(255,196,120,.20)"); lg.addColorStop(1, "rgba(255,196,120,0)");
+    ctx.fillStyle = lg; ctx.fillRect(0,0,W,groundY+20);
+  }
+}
+
+/* ============================================================
+   رسم الشخصية
+   ============================================================ */
+const faceSrc = FACE_OVERRIDE || FACE_IMAGE_SRC;
+const faceImg = new Image();
+let faceBuf = null, faceBufCtx = null;
+let faceReady = false;
+faceImg.onload  = () => { faceReady = true; };
+faceImg.onerror = () => { faceReady = false; };
+if (faceSrc) faceImg.src = faceSrc;
+
+const OFF_W = 300, OFF_H = 420, OX = 150, OY = 392;   // نقطة القدمين جوه كانفس الشخصية
+const off  = document.createElement("canvas"); off.width  = OFF_W; off.height  = OFF_H;
+const octx = off.getContext("2d");
+const sil  = document.createElement("canvas"); sil.width  = OFF_W; sil.height  = OFF_H;
+const sctx = sil.getContext("2d");
+
+const LINE = "#1b1626", LW = 3.4;
+
+function rr(c,x,y,w,h,r){
+  c.beginPath();
+  c.moveTo(x+r,y); c.lineTo(x+w-r,y); c.quadraticCurveTo(x+w,y,x+w,y+r);
+  c.lineTo(x+w,y+h-r); c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  c.lineTo(x+r,y+h); c.quadraticCurveTo(x,y+h,x,y+h-r);
+  c.lineTo(x,y+r); c.quadraticCurveTo(x,y,x+r,y); c.closePath();
+}
+
+/* ---------- الوش ---------- */
+function drawFace(c, pal, P){
+  const eyeY = -288, eyeDX = 30, eyeR = 15;
+
+  if (faceReady){
+    // الصورة بتتقصّ على الراس بحواف ناعمة عشان تندمج مع الجسم الكرتوني
+    const FW = 220, FH = 240;
+    if (!faceBuf){ faceBuf = document.createElement("canvas"); faceBuf.width = FW; faceBuf.height = FH; faceBufCtx = faceBuf.getContext("2d"); }
+    const b = faceBufCtx;
+    b.setTransform(1,0,0,1,0,0);
+    b.clearRect(0,0,FW,FH);
+    const iw = faceImg.naturalWidth || faceImg.width || 1;
+    const ih = faceImg.naturalHeight || faceImg.height || 1;
+    const sc = Math.max(FW/iw, FH/ih) * FACE_ZOOM;
+    b.drawImage(faceImg, (FW-iw*sc)/2, (FH-ih*sc)/2 + FH*FACE_SHIFT_Y, iw*sc, ih*sc);
+    b.globalCompositeOperation = "destination-in";
+    const mg = b.createRadialGradient(FW/2, FH/2, FH*0.12, FW/2, FH/2, FH*0.50);
+    mg.addColorStop(0,"rgba(0,0,0,1)"); mg.addColorStop(0.55,"rgba(0,0,0,1)"); mg.addColorStop(1,"rgba(0,0,0,0)");
+    b.fillStyle = mg; b.fillRect(0,0,FW,FH);
+    b.globalCompositeOperation = "source-over";
+
+    c.save();
+    c.beginPath(); c.ellipse(0,-272,80,84,0,0,6.2832); c.clip();
+    c.drawImage(faceBuf, -78, -272-81, 156, 162);
+    const vg = c.createRadialGradient(0,-280,46, 0,-272,92);
+    vg.addColorStop(0,"rgba(0,0,0,0)"); vg.addColorStop(1,"rgba(0,0,0,.18)");
+    c.fillStyle = vg; c.beginPath(); c.ellipse(0,-272,80,84,0,0,6.2832); c.fill();
+    c.restore();
+    return;
+  }
+
+  // عينين كرتون
+  for (const side of [-1,1]){
+    const ex = side*eyeDX;
+    c.save(); c.translate(ex, eyeY); c.scale(1, Math.max(0.07, P.eye));
+    c.beginPath(); c.arc(0,0,eyeR,0,6.2832);
+    c.fillStyle = "#ffffff"; c.fill(); c.lineWidth = 2.6; c.strokeStyle = LINE; c.stroke();
+    c.beginPath(); c.arc(P.look*3.2, 1.5, eyeR*0.54, 0, 6.2832); c.fillStyle = "#241d2d"; c.fill();
+    c.beginPath(); c.arc(P.look*3.2 - 4.5, -4, 2.8, 0, 6.2832); c.fillStyle = "#ffffff"; c.fill();
+    c.restore();
+  }
+  // حواجب
+  c.strokeStyle = pal.hair; c.lineWidth = 4; c.lineCap = "round";
+  for (const side of [-1,1]){
+    c.beginPath();
+    c.moveTo(side*eyeDX - side*13, eyeY - 26 - P.brow);
+    c.quadraticCurveTo(side*eyeDX, eyeY - 33 - P.brow, side*eyeDX + side*13, eyeY - 25 - P.brow);
+    c.stroke();
+  }
+  // خدود
+  c.fillStyle = "rgba(255,124,116,.30)";
+  for (const side of [-1,1]){
+    c.beginPath(); c.ellipse(side*52, -252, 13, 8, 0,0,6.2832); c.fill();
+  }
+  // بق
+  c.lineCap = "round"; c.lineJoin = "round";
+  if (P.mouth === "sleep"){
+    c.strokeStyle = LINE; c.lineWidth = 3.4;
+    c.beginPath(); c.arc(0,-238,9,0.25,Math.PI-0.25); c.stroke();
+  } else if (P.mouth === "open"){
+    c.beginPath(); c.ellipse(0,-236,11,13,0,0,6.2832);
+    c.fillStyle = "#8c3f4f"; c.fill(); c.lineWidth = 2.8; c.strokeStyle = LINE; c.stroke();
+  } else if (P.mouth === "big"){
+    c.beginPath(); c.ellipse(0,-234,15,17,0,0,6.2832);
+    c.fillStyle = "#8c3f4f"; c.fill(); c.lineWidth = 3; c.strokeStyle = LINE; c.stroke();
+    c.beginPath(); c.ellipse(0,-224,8,6,0,0,6.2832); c.fillStyle = "#ff7d84"; c.fill();
+  } else {
+    c.strokeStyle = LINE; c.lineWidth = 3.6;
+    c.beginPath(); c.moveTo(-13,-240); c.quadraticCurveTo(0,-229,13,-240); c.stroke();
+  }
+}
+
+/* ---------- الجسم كله ---------- */
+function drawCharacter(c, pal, P){
+  c.lineJoin = "round"; c.lineCap = "round";
+  c.translate(0, P.drop || 0);
+
+  // رجلين + جزم
+  for (const side of [-1,1]){
+    const ang = side < 0 ? P.legL : P.legR;
+    c.save(); c.translate(side*21, -78); c.rotate(ang);
+    rr(c,-13,0,26,80,13); c.fillStyle = pal.pants; c.fill();
+    c.lineWidth = LW; c.strokeStyle = LINE; c.stroke();
+    rr(c,-17,58,34,24,12); c.fillStyle = "#2b2433"; c.fill(); c.stroke();
+    c.restore();
+  }
+
+  // جسم / تيشيرت
+  c.beginPath(); c.ellipse(0,-145,58,78,0,0,6.2832);
+  c.fillStyle = pal.shirt; c.fill(); c.lineWidth = LW; c.strokeStyle = LINE; c.stroke();
+  c.beginPath(); c.ellipse(0,-122,22,30,0,0,6.2832);
+  c.fillStyle = "rgba(255,255,255,.16)"; c.fill();
+
+  // دراعين
+  for (const side of [-1,1]){
+    const a = (side < 0 ? 1 : -1) * P.armSwing;
+    c.save(); c.translate(side*50, -200); c.rotate(a);
+    rr(c,-12,0,24,72,12); c.fillStyle = pal.shirt; c.fill();
+    c.lineWidth = LW; c.strokeStyle = LINE; c.stroke();
+    c.beginPath(); c.arc(0,76,14,0,6.2832);
+    c.fillStyle = pal.skin; c.fill(); c.stroke();
+    c.restore();
+  }
+
+  // ودان
+  for (const side of [-1,1]){
+    c.beginPath(); c.arc(side*79,-266,15,0,6.2832);
+    c.fillStyle = pal.skin; c.fill(); c.lineWidth = LW; c.strokeStyle = LINE; c.stroke();
+  }
+
+  // راس
+  c.beginPath(); c.ellipse(0,-272,82,86,0,0,6.2832);
+  c.fillStyle = pal.skin; c.fill();
+  drawFace(c, pal, P);
+  c.beginPath(); c.ellipse(0,-272,82,86,0,0,6.2832);
+  c.lineWidth = LW; c.strokeStyle = LINE; c.stroke();
+
+  // شعر (لما مفيش صورة حقيقية، الصورة فيها شعرها)
+  if (!faceReady){
+    c.save();
+    c.beginPath(); c.ellipse(0,-272,80,84,0,0,6.2832); c.clip();
+    c.fillStyle = pal.hair;
+    c.beginPath(); c.ellipse(0,-334,84,44,0,0,6.2832); c.fill();
+    c.beginPath(); c.ellipse(-40,-300,26,22,0,0,6.2832); c.fill();
+    c.restore();
+  }
+}
+
+/* ---------- الأوضاع (poses) ---------- */
+function pose(t){
+  let bob = 0, lean = 0, sx = 1, sy = 1, armSwing = 0.16, legL = 0.04, legR = -0.04,
+      eye = 1, mouth = "smile", brow = 0, look = pet.look, drop = 0;
+  switch (pet.state){
+    case "walk":
+      legL =  Math.sin(pet.phase)*0.55; legR = -Math.sin(pet.phase)*0.55;
+      armSwing = 0.16 + Math.abs(Math.sin(pet.phase))*0.22;
+      bob = Math.abs(Math.sin(pet.phase))*4; lean = 0.03; mouth = "smile";
+      break;
+    case "run":
+      legL =  Math.sin(pet.phase)*0.95; legR = -Math.sin(pet.phase)*0.95;
+      armSwing = 0.55 + Math.abs(Math.sin(pet.phase))*0.35;
+      bob = Math.abs(Math.sin(pet.phase))*8; lean = 0.16; mouth = "open"; brow = 3;
+      break;
+    case "jump":
+      sy = 1.07; sx = 0.95; armSwing = 2.3; legL = -0.45; legR = 0.45;
+      mouth = "open"; eye = 1.12;
+      break;
+    case "fall":
+      sy = 0.96; sx = 1.05; armSwing = 1.5; legL = -0.3; legR = 0.3; mouth = "open"; eye = 1.1;
+      break;
+    case "sleep":
+      bob = Math.sin(t*1.2)*2.2; sy = 0.98; sx = 1.02; eye = 0.07; mouth = "sleep";
+      lean = -0.05; armSwing = 0.06; legL = 1.32; legR = 1.10; drop = 52;
+      break;
+    case "drag":
+      legL = -0.6; legR = 0.6; armSwing = 2.1; mouth = "open"; eye = 1.15; lean = 0.05;
+      break;
+    case "react":
+      bob = -6; armSwing = 2.5; mouth = "big"; eye = 1.15; legL = -0.25; legR = 0.25;
+      break;
+    default: // idle
+      bob = Math.sin(t*1.9)*2.4; armSwing = 0.16 + Math.sin(t*1.9)*0.05;
+      legL = 0.04; legR = -0.04; mouth = "smile";
+  }
+  if (pet.blink > 0 && pet.state !== "sleep") eye = 0.07;
+  return { bob, lean, sx, sy, armSwing, legL, legR, eye, mouth, brow, look, drop };
+}
+
+/* ---------- رسم الشخصية على الشاشة ---------- */
+function drawPet(t, pal){
+  const P = pose(t);
+  const S = U*0.64;
+
+  // ظل ناعم
+  const lift = clamp((groundY - pet.y)/(180*U), 0, 1);
+  const shW = 104*U*(1 - lift*0.40);
+  const shH = 26*U*(1 - lift*0.35);
+  const sg = ctx.createRadialGradient(0,0,2, 0,0,shW);
+  sg.addColorStop(0,"rgba(0,0,0,.40)"); sg.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.save(); ctx.translate(pet.x, groundY + 8*U); ctx.scale(1, shH/shW);
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0,0,shW,0,6.2832); ctx.fill(); ctx.restore();
+
+  // الشخصية في كانفس منفصل
+  octx.setTransform(1,0,0,1,0,0);
+  octx.clearRect(0,0,OFF_W,OFF_H);
+  octx.save(); octx.translate(OX, OY);
+  drawCharacter(octx, pal, P);
+  octx.restore();
+
+  // هالة بيضا (ستيكر)
+  sctx.setTransform(1,0,0,1,0,0);
+  sctx.clearRect(0,0,OFF_W,OFF_H);
+  sctx.drawImage(off,0,0);
+  sctx.globalCompositeOperation = "source-in";
+  sctx.fillStyle = "#ffffff";
+  sctx.fillRect(0,0,OFF_W,OFF_H);
+  sctx.globalCompositeOperation = "source-over";
+
+  ctx.save();
+  ctx.translate(pet.x, pet.y + P.bob);
+  ctx.rotate(P.lean * pet.face);
+  ctx.scale(pet.face * P.sx, P.sy);
+  const dw = OFF_W*S, dh = OFF_H*S, dx = -OX*S, dy = -OY*S;
+  const halo = 9.5*S;
+  ctx.globalAlpha = 0.96;
+  for (let i=0;i<12;i++){
+    const a = i*Math.PI/6;
+    ctx.drawImage(sil, dx + Math.cos(a)*halo, dy + Math.sin(a)*halo, dw, dh);
+  }
+  ctx.globalAlpha = 1;
+  ctx.drawImage(off, dx, dy, dw, dh);
+  ctx.restore();
+}
+
+/* ---------- قلوب و Zzz وتراب ---------- */
+function drawParticles(t){
+  for (const h of pet.hearts){
+    const k = 1 - h.life/h.max;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - k);
+    ctx.translate(h.x, h.y - k*70*U);
+    ctx.scale((14*U)/10, (14*U)/10);
+    ctx.fillStyle = h.c;
+    ctx.beginPath();
+    ctx.moveTo(0,4);
+    ctx.bezierCurveTo(-9,-4,-6,-10,0,-6);
+    ctx.bezierCurveTo(6,-10,9,-4,0,4);
+    ctx.fill();
+    ctx.restore();
+  }
+  for (const z of pet.zzz){
+    const k = 1 - z.life/z.max;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1-k) * 0.9;
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 " + (18 + k*20)*U + "px system-ui, sans-serif";
+    ctx.fillText("z", z.x + k*14*U, z.y - k*56*U);
+    ctx.restore();
+  }
+  for (const d of pet.dust){
+    const k = 1 - d.life/d.max;
+    ctx.globalAlpha = Math.max(0, 1-k)*0.5;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(d.x, d.y, (4 + k*7)*U, 0, 6.2832); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ============================================================
+   السلوك والحركة
+   ============================================================ */
+pet.dir = 1; pet.stateMax = 3; pet.targetX = null; pet.lookTarget = 0;
+
+function setState(s){
+  if (pet.state === s) return;
+  pet.state = s;
+  pet.stateT = 0;
+  if (s === "walk" || s === "run") pet.phase = 0;
+}
+
+function wake(){
+  pet.idleFor = 0;
+  pet.actIn = rnd(2.5, 5);
+}
+
+function react(){
+  wake();
+  setState("react");
+  pet.vy = -250*U;
+  pet.y = Math.min(pet.y, groundY);
+  for (let i=0;i<3;i++){
+    pet.hearts.push({
+      x: pet.x + rnd(-30,30)*U, y: pet.y - 250*U + rnd(-20,10)*U,
+      life: 1.1, max: 1.1,
+      c: pick(["#ff5d7a","#ff8f6b","#ffd166"])
+    });
+  }
+}
+
+function stepPhysics(dt){
+  pet.vy += 1500*U*dt;
+  pet.y += pet.vy*dt;
+  if (pet.y >= groundY){
+    pet.y = groundY; pet.vy = 0;
+    return true;
+  }
+  return false;
+}
+
+function update(dt, hour){
+  const ph = phaseOf(hour);
+  const night = ph === "night";
+  pet.stateT += dt;
+
+  // رمش
+  pet.blinkNext -= dt;
+  if (pet.blinkNext <= 0){ pet.blink = 0.13; pet.blinkNext = rnd(2.2, 5.4); }
+  if (pet.blink > 0) pet.blink -= dt;
+  pet.look = lerp(pet.look, pet.lookTarget, Math.min(1, dt*6));
+
+  const sleepAfter = night ? 9 : 22;
+  const speedWalk = (night ? 46 : 62) * U;
+  const speedRun  = (night ? 105 : 155) * U;
+  const margin = 62*U;
+
+  switch (pet.state){
+    case "idle": {
+      pet.vx = 0;
+      pet.idleFor += dt;
+      if (pet.idleFor > sleepAfter){ setState("sleep"); break; }
+      pet.actIn -= dt;
+      if (pet.actIn <= 0){
+        const r = Math.random();
+        if (r < 0.52){ pet.dir = Math.random()<0.5?-1:1; setState("walk"); pet.stateMax = rnd(2.4,4.8); }
+        else if (r < 0.72){ pet.dir = Math.random()<0.5?-1:1; setState("run"); pet.stateMax = rnd(1.4,2.6); }
+        else if (r < 0.85){ setState("jump"); pet.vy = -330*U; }
+        else { pet.lookTarget = rnd(-1,1); pet.actIn = rnd(1.0,2.0); }
+      }
+      break;
+    }
+    case "walk": {
+      pet.phase += dt*8.5;
+      let dir = pet.dir;
+      if (pet.targetX !== null){
+        const d = pet.targetX - pet.x;
+        if (Math.abs(d) < 10*U){ pet.targetX = null; setState("idle"); pet.actIn = rnd(1.5,3); break; }
+        dir = d > 0 ? 1 : -1;
+      }
+      pet.dir = dir; pet.face = dir;
+      pet.x += dir*speedWalk*dt;
+      if (pet.x < margin || pet.x > W-margin){
+        pet.x = clamp(pet.x, margin, W-margin);
+        pet.dir = -dir; pet.face = pet.dir; pet.targetX = null;
+        if (pet.stateT > pet.stateMax){ setState("idle"); wake(); }
+      }
+      if (pet.stateT > pet.stateMax){ setState("idle"); wake(); }
+      break;
+    }
+    case "run": {
+      pet.phase += dt*14;
+      pet.face = pet.dir;
+      pet.x += pet.dir*speedRun*dt;
+      if (Math.random() < 0.5){
+        pet.dust.push({ x: pet.x - pet.dir*30*U, y: groundY - 4*U, life: 0.5, max: 0.5 });
+      }
+      if (pet.x < margin || pet.x > W-margin){
+        pet.x = clamp(pet.x, margin, W-margin);
+        pet.dir = -pet.dir; pet.face = pet.dir;
+      }
+      if (pet.stateT > pet.stateMax){ setState("walk"); pet.stateMax = rnd(0.8,1.6); }
+      break;
+    }
+    case "jump": {
+      pet.x += pet.vx*dt;
+      if (stepPhysics(dt)){ setState("idle"); wake(); }
+      break;
+    }
+    case "fall": {
+      if (stepPhysics(dt)){
+        setState("react"); pet.stateT = 0.2; pet.vy = 0;
+        for (let i=0;i<2;i++) pet.hearts.push({ x: pet.x + rnd(-24,24)*U, y: pet.y - 220*U, life: 0.9, max: 0.9, c: "#ff8f6b" });
+      }
+      break;
+    }
+    case "react": {
+      if (pet.vy !== 0 || pet.y < groundY){ stepPhysics(dt); }
+      else if (pet.stateT > 0.35){ setState("idle"); wake(); }
+      break;
+    }
+    case "drag": {
+      // الموضع بيجي من اللمس
+      break;
+    }
+    case "sleep": {
+      pet.vx = 0;
+      pet.zzzTimer = (pet.zzzTimer || 0) - dt;
+      if (pet.zzzTimer <= 0){
+        pet.zzzTimer = 0.62;
+        pet.zzz.push({ x: pet.x + 46*U, y: pet.y - 300*U, life: 2.2, max: 2.2 });
+      }
+      break;
+    }
+  }
+
+  // الجزيئات
+  for (const arr of [pet.hearts, pet.zzz, pet.dust]) for (const p of arr) p.life -= dt;
+  pet.hearts = pet.hearts.filter(p => p.life > 0);
+  pet.zzz    = pet.zzz.filter(p => p.life > 0);
+  pet.dust   = pet.dust.filter(p => p.life > 0);
+
+  pet.x = clamp(pet.x, margin*0.6, W - margin*0.6);
+}
+
+/* ============================================================
+   اللمس
+   ============================================================ */
+const ptr = { down:false, id:null, x0:0, y0:0, moved:false, wasSleep:false };
+
+function hitTest(px, py){
+  const S = U*0.64;
+  const halfW = 112*S;
+  const top = pet.y - 392*S;
+  return px > pet.x-halfW && px < pet.x+halfW && py > top && py < pet.y + 14*S;
+}
+
+function pos(e){
+  const r = cv.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+  const p = pos(e);
+  ptr.down = true; ptr.id = e.pointerId; ptr.x0 = p.x; ptr.y0 = p.y; ptr.moved = false;
+  ptr.wasSleep = pet.state === "sleep";
+  if (hitTest(p.x, p.y)){
+    wake();
+    pet.targetX = null;
+    setState("drag");
+    pet.x = clamp(p.x, 40*U, W-40*U);
+    pet.y = Math.min(p.y, groundY);
+  } else {
+    pet.lookTarget = clamp((p.x - pet.x)/(W*0.4), -1, 1);
+  }
+  e.preventDefault();
+}, { passive:false });
+
+cv.addEventListener("pointermove", e => {
+  const p = pos(e);
+  if (!ptr.down){
+    pet.lookTarget = clamp((p.x - pet.x)/(W*0.35), -1, 1);
+    return;
+  }
+  if (Math.hypot(p.x-ptr.x0, p.y-ptr.y0) > 7*U) ptr.moved = true;
+  if (pet.state === "drag"){
+    pet.x = clamp(p.x, 40*U, W-40*U);
+    pet.y = Math.min(p.y, groundY);
+    pet.dir = (p.x - ptr.x0) > 4 ? 1 : ((p.x - ptr.x0) < -4 ? -1 : pet.dir);
+    pet.face = pet.dir;
+  }
+}, { passive:true });
+
+function endPointer(e){
+  if (!ptr.down) return;
+  ptr.down = false;
+  const p = pos(e);
+  if (pet.state === "drag"){
+    if (!ptr.moved){
+      react();
+    } else {
+      setState("fall");
+      pet.vy = 60*U;
+    }
+  } else if (!ptr.moved && !ptr.wasSleep){
+    // دوس على الأرض → يمشي ناحية المكان
+    pet.targetX = clamp(p.x, 62*U, W-62*U);
+    pet.dir = pet.targetX > pet.x ? 1 : -1;
+    pet.face = pet.dir;
+    setState("walk");
+    pet.stateMax = 30;
+    wake();
+  }
+}
+cv.addEventListener("pointerup", endPointer);
+cv.addEventListener("pointercancel", e => { ptr.down = false; if (pet.state === "drag"){ setState("fall"); pet.vy = 0; } });
+
+// منع الزوم بالدبل تاتش على iOS/أندرويد
+document.addEventListener("gesturestart", e => e.preventDefault());
+document.addEventListener("dblclick", e => e.preventDefault());
+
+/* ============================================================
+   الحلقة الرئيسية
+   ============================================================ */
+let lastT = 0, startedAt = 0, hintHidden = false;
+
+function frame(nowMs){
+  const t = nowMs/1000;
+  if (!lastT){ lastT = t; startedAt = t; }
+  const dt = Math.min(0.05, Math.max(0, t - lastT));
+  lastT = t;
+
+  const hour = nowHour();
+  const pal = PAL[phaseOf(hour)];
+
+  update(dt, hour);
+  if (STATE_OVERRIDE){
+    pet.state = STATE_OVERRIDE;
+    pet.phase = t*7;
+    pet.y = groundY;
+  }
+
+  drawScene(pal, hour, t);
+  drawPet(t, pal);
+  drawParticles(t);
+
+  if (!hintHidden && (t - startedAt > 5.5 || ptr.moved)){
+    hintHidden = true;
+    hint.style.opacity = "0";
+  }
+  requestAnimationFrame(frame);
+}
+
+window.__pet = pet;   // للتجربة والاختبار فقط
+resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
